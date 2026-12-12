@@ -5,6 +5,17 @@ const { ContainerBuilder, MessageFlags, Routes, SeparatorBuilder, SeparatorSpaci
 client.once('clientReady', async () => {
   console.log(`Automated systems online as: ${client.user.tag}`);
 
+  // Dashboard liveness heartbeat: the web /api/status reads botHeartbeatAt
+  // from the shared BotControl doc and shows the bot offline when it's
+  // stale (>3 min, i.e. 3 missed beats). Touched now and every 60s.
+  const { touchBotHeartbeat } = require('../utils/botControl');
+  const hbGuildId = process.env.GUILD_ID;
+  if (hbGuildId) {
+    touchBotHeartbeat(hbGuildId);
+    const hbTimer = setInterval(() => touchBotHeartbeat(hbGuildId), 60000);
+    hbTimer.unref?.();
+  }
+
   try {
     const commandData = [];
     

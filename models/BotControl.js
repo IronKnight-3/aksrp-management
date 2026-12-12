@@ -28,7 +28,10 @@ const schema = new mongoose.Schema({
     priorLevel: { type: Number, default: null }
   },
   updatedBy: { type: String, default: null },
-  updatedAt: { type: Date, default: Date.now }
+  updatedAt: { type: Date, default: Date.now },
+  // Stamped by utils/botControl.touchBotHeartbeat every 60s while the bot
+  // runs; the dashboard status page reads it to show real bot liveness.
+  botHeartbeatAt: { type: Date, default: null }
 });
 
 module.exports = mongoose.model('BotControl', schema);
