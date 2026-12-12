@@ -48,7 +48,7 @@ module.exports = [
       doc.status = 'reviewed'; doc.decision = 'denied'; doc.reviewerId = interaction.user.id; doc.reviewReason = reason; doc.reviewedAt = new Date(); await doc.save();
       const channel = await interaction.guild.channels.fetch(doc.reviewChannelId).catch(() => null);
       const message = channel ? await channel.messages.fetch(doc.reviewMessageId).catch(() => null) : null;
-      if (message) await message.edit({ components: [applications.buildSubmissionContainer(doc, await interaction.client.users.fetch(doc.applicantId))], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
+      if (message) await message.edit({ components: [await applications.buildSubmissionContainer(doc, await interaction.client.users.fetch(doc.applicantId), interaction.guild)], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
       return interaction.editReply('Application denied. The required reason was sent to the applicant.');
     }
   }

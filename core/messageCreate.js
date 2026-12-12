@@ -85,7 +85,7 @@ client.on('messageCreate', async (message) => {
       const applications = require('../utils/applicationWorkflow');
       const channel = await message.guild.channels.fetch(applications.PANEL_CHANNEL_ID).catch(() => null);
       if (channel?.isTextBased()) {
-        await channel.send({ components: [applications.buildPanel()], flags: MessageFlags.IsComponentsV2 });
+        await channel.send({ components: [await applications.buildPanel(null, message.guild)], flags: MessageFlags.IsComponentsV2 });
       }
       await message.delete().catch(() => null);
     } catch (err) {

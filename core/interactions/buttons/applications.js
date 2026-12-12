@@ -86,7 +86,7 @@ module.exports = [
       doc.status = 'reviewed'; doc.decision = 'approved'; doc.reviewerId = interaction.user.id; doc.reviewReason = 'Passed application.'; doc.reviewedAt = new Date(); await doc.save();
       const channel = await interaction.guild.channels.fetch(doc.reviewChannelId).catch(() => null);
       const message = channel ? await channel.messages.fetch(doc.reviewMessageId).catch(() => null) : null;
-      if (message) await message.edit({ components: [applications.buildSubmissionContainer(doc, await interaction.client.users.fetch(doc.applicantId))], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
+      if (message) await message.edit({ components: [await applications.buildSubmissionContainer(doc, await interaction.client.users.fetch(doc.applicantId), interaction.guild)], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
       return interaction.editReply(`Application passed. The existing application result embed and role assignments were applied.`);
     }
   },
@@ -119,7 +119,7 @@ module.exports = [
       doc.ticketId = String(opened.ticket._id); doc.ticketChannelId = opened.channel.id; await doc.save();
       const channel = await interaction.guild.channels.fetch(doc.reviewChannelId).catch(() => null);
       const message = channel ? await channel.messages.fetch(doc.reviewMessageId).catch(() => null) : null;
-      if (message) await message.edit({ components: [applications.buildSubmissionContainer(doc, await interaction.client.users.fetch(doc.applicantId))], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
+      if (message) await message.edit({ components: [await applications.buildSubmissionContainer(doc, await interaction.client.users.fetch(doc.applicantId), interaction.guild)], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
       return interaction.editReply(`High Rank ticket opened and claimed by you: <#${opened.channel.id}>.`);
     }
   }

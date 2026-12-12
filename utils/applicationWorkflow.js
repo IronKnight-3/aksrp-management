@@ -9,6 +9,7 @@ const ApplicationSubmission = require('../models/ApplicationSubmission');
 const Verification = require('../models/Verification');
 const { getGuildConfig } = require('./guildConfig');
 const { APPLICATION_TYPES, RESULT_CHANNEL_ID, buildApplicationResultContainer, hasRoleOrHigher, REVIEW_ROLE_ID } = require('./applicationDefinitions');
+const { resolveBannerUrl } = require('./bannerUrls');
 
 const PANEL_CHANNEL_ID = '1573729808183992410';
 const SUBMISSION_CHANNEL_ID = '1573724988719235082';
@@ -63,14 +64,17 @@ function applicationIsClosed(applicationsState, key) {
   if (applicationsState.enabled === false) return true;
   return Array.isArray(applicationsState.disabledTypes) && applicationsState.disabledTypes.includes(key);
 }
-function buildPanel(applicationsState) {
+async function buildPanel(applicationsState, guild) {
   const state = applicationsState?.applications || applicationsState || null;
   const closedKeys = Object.keys(TYPES).filter((key) => applicationIsClosed(state, key));
   const allClosed = closedKeys.length === Object.keys(TYPES).length;
   const intro = allClosed
     ? `## AKSRP Application Panel\n${DIVIDER}\n> **Applications are currently closed.** We're not accepting applications for any team right now — please check back later. Thank you for your interest in AKSRP!`
     : `## AKSRP Application Panel\n${DIVIDER}\n> Welcome to the **AKSRP** application panel. We're glad you're interested in joining our team and building your career with us. ${closedKeys.length ? '**Some teams are currently closed** — their buttons are greyed out below.' : 'Review the teams below and select **Apply now** to get started.'}`;
-  const container = new ContainerBuilder().addMediaGalleryComponents(banner(TOP_BANNER_URL))
+  const container = new ContainerBuilder();
+  const topBanner = await resolveBannerUrl(TOP_BANNER_URL, guild).catch(() => null);
+  if (topBanner) container.addMediaGalleryComponents(banner(topBanner));
+  container
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(intro));
   for (const [key, type] of Object.entries(TYPES)) {
@@ -82,10 +86,13 @@ function buildPanel(applicationsState) {
       ))
       .setButtonAccessory(new ButtonBuilder().setCustomId(`application_start_${key}`).setLabel(closed ? 'Closed' : type.buttonLabel).setEmoji(type.emoji).setStyle(ButtonStyle.Secondary).setDisabled(closed)));
   }
-  return container.addSeparatorComponents(new SeparatorBuilder().setDivider(true))
+  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
       '-# By submitting an application, you agree to our [Rules and Guidelines](https://discord.com/channels/1459609014475166024/1459609015381131436) and the [Discord Terms of Service](https://discord.com/terms).'
-    )).addMediaGalleryComponents(banner(BOTTOM_BANNER_URL));
+    ));
+  const bottomBanner = await resolveBannerUrl(BOTTOM_BANNER_URL, guild).catch(() => null);
+  if (bottomBanner) container.addMediaGalleryComponents(banner(bottomBanner));
+  return container;
 }
 
 async function findApplicationPanelMessage(channel) {
@@ -114,7 +121,7 @@ async function refreshApplicationPanel(guild) {
       console.error('[Applications] panel refresh: panel message not found in channel (scanned up to 500 messages). Post a fresh panel with -applicationpanel.');
       return false;
     }
-    await panel.edit({ components: [buildPanel(control)], flags: MessageFlags.IsComponentsV2 })
+    await panel.edit({ components: [await buildPanel(control, guild)], flags: MessageFlags.IsComponentsV2 })
       .catch(err => console.error('[Applications] panel edit failed:', err.message));
     return true;
   } catch (err) {
@@ -200,7 +207,7 @@ async function forwardRacismToAutomod(guild, doc, screening) {
   return false;
 }
 
-function buildSubmissionContainer(doc, applicant) {
+async function buildSubmissionContainer(doc, applicant, guild) {
   const typeInfo = APPLICATION_TYPES[doc.type];
   const robloxAnswer = doc.answers?.roblox || '';
   const typedRobloxId = robloxAnswer.match(/\b\d{5,20}\b/)?.[0];
@@ -210,7 +217,10 @@ function buildSubmissionContainer(doc, applicant) {
   const robloxLine = robloxId
     ? `${robloxName ? `**${robloxName}** · ` : ''}[Roblox profile](https://www.roblox.com/users/${robloxId}/profile) · ID \`${robloxId}\`${robloxName ? ' · **Verified**' : ''}`
     : 'Not provided';
-  const container = new ContainerBuilder().addMediaGalleryComponents(banner(TOP_BANNER_URL))
+  const container = new ContainerBuilder();
+  const topBanner = await resolveBannerUrl(TOP_BANNER_URL, guild).catch(() => null);
+  if (topBanner) container.addMediaGalleryComponents(banner(topBanner));
+  container
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `## New Application\n-# CC: <@&${REVIEW_ROLE_ID}>\n<@${applicant.id}> has submitted a **${typeInfo.label}**. Review the answers below.\n\n` +
       `### Application\n> Applicant: <@${applicant.id}>\n> Discord user ID: \`${applicant.id}\`\n> Roblox: ${robloxLine}\n\n` +
@@ -231,8 +241,9 @@ function buildSubmissionContainer(doc, applicant) {
       new ButtonBuilder().setCustomId(`application_review_fail_${doc.id}`).setLabel('Fail').setEmoji({ id: '1515840442023805089', name: 'shield1' }).setStyle(ButtonStyle.Danger).setDisabled(doc.status !== 'submitted')];
   reviewComponents.push(new ButtonBuilder().setCustomId(`application_open_ticket_${doc.id}`).setLabel('Open Ticket with Applicant').setEmoji({ id: '1515840433547116685', name: 'id_card' }).setStyle(ButtonStyle.Secondary).setDisabled(!!doc.ticketId));
   container.addActionRowComponents(new ActionRowBuilder().addComponents(reviewComponents)).addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Application ID: \`${doc.id}\` · AI screening: **${doc.screening?.decision || 'review'}**`))
-    .addMediaGalleryComponents(banner(BOTTOM_BANNER_URL));
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Application ID: \`${doc.id}\` · AI screening: **${doc.screening?.decision || 'review'}**`));
+  const bottomBanner = await resolveBannerUrl(BOTTOM_BANNER_URL, guild).catch(() => null);
+  if (bottomBanner) container.addMediaGalleryComponents(banner(bottomBanner));
   return container;
 }
 
@@ -265,7 +276,7 @@ async function submitApplication(guild, doc, applicant) {
   await doc.save();
   const channel = await guild.channels.fetch(SUBMISSION_CHANNEL_ID).catch(() => null);
   if (!channel?.isTextBased()) throw new Error(`Application review channel ${SUBMISSION_CHANNEL_ID} is unavailable.`);
-  const message = await channel.send({ components: [buildSubmissionContainer(doc, applicant)], flags: MessageFlags.IsComponentsV2,
+  const message = await channel.send({ components: [await buildSubmissionContainer(doc, applicant, guild)], flags: MessageFlags.IsComponentsV2,
     allowedMentions: { users: [applicant.id], roles: [REVIEW_ROLE_ID] } });
   doc.reviewMessageId = message.id;
   doc.reviewChannelId = channel.id;
@@ -287,7 +298,7 @@ async function decideApplication(guild, { applicantId, reviewerId, type, approve
   }
   const resultChannel = await guild.channels.fetch(RESULT_CHANNEL_ID).catch(() => null);
   if (!resultChannel?.isTextBased()) return { ok: false, error: `Application results channel ${RESULT_CHANNEL_ID} is unavailable.` };
-  const resultContainer = buildApplicationResultContainer({ approved, applicantId, reviewerId, typeLabel: typeInfo.label });
+  const resultContainer = await buildApplicationResultContainer({ approved, applicantId, reviewerId, typeLabel: typeInfo.label, guild });
   await resultChannel.send({ components: [resultContainer], flags: MessageFlags.IsComponentsV2, allowedMentions: { users: [...new Set([applicantId, reviewerId])] } }); // Set: Discord rejects the same ID twice (e.g. someone reviewing their own application)
   const applicant = await guild.client.users.fetch(applicantId).catch(() => null);
   if (applicant) {

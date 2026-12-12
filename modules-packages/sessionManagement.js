@@ -19,6 +19,7 @@ const {
 const mongoose = require('mongoose');
 const { buildJoinUrl } = require('../utils/erlc');
 const shifts = require('../utils/shifts'); // <-- ADDED
+const { resolveBannerUrl } = require('../utils/bannerUrls');
 
 const env = {
   erlcServerKey: String(process.env.ERLC_API_KEY || '').trim(),
@@ -56,11 +57,11 @@ const config = {
   startupTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576575037979369614/Arkansas-startup.png?ex=6b0d6b6c&is=6b0c19ec&hm=b6db799f635803f5cacdd4087ee9c0ddadcc756d6a1df5173625bf138ff8f1f0&', 
   startupBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   fullTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576575037631107203/Arkansas-full.png?ex=6b0d6b6c&is=6b0c19ec&hm=3ee2685bb5472e1374180da947d147e76112db231365b600604d217750761890&', 
-  fullBottomBannerUrl: 'https://wispbyte.com/client/servers/d7c240ba/files?path=%2F', 
+  fullBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   boostTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576575037274587236/Arkansas-boost.png?ex=6b0d6b6c&is=6b0c19ec&hm=7122b6878f7c3ea0be39dc6bd8d35b2b9545226ae678a75fdc3fc0ef169ed833&', 
-  boostBottomBannerUrl: 'https://wispbyte.com/client/servers/d7c240ba/files?path=%2F', 
+  boostBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   shutdownTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576575036905627779/Arkansas-shutdown.png?ex=6b0d6b6c&is=6b0c19ec&hm=8270478aaf91ae5306ef5ad5de18e7a02d17c7f4caaceecdd22ca557161874a2&', 
-  shutdownBottomBannerUrl: 'https://wispbyte.com/client/servers/d7c240ba/files?path=%2F', 
+  shutdownBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   voteTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   voteBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   serverName: 'Arkansas State Roleplay', 
@@ -675,7 +676,7 @@ async function isUsableBannerUrl(url) {
   return ok;
 }
 
-async function sanitizeBannerComponents(components) {
+async function sanitizeBannerComponents(components, guild) {
   const walk = async (arr) => {
     const out = [];
     for (const comp of arr || []) {
@@ -684,7 +685,17 @@ async function sanitizeBannerComponents(components) {
         const items = [];
         for (const item of comp.items) {
           const url = item?.media?.url || item?.url;
-          if (url && await isUsableBannerUrl(url)) items.push(item);
+          if (url && await isUsableBannerUrl(url)) { items.push(item); continue; }
+          // Signed CDN URLs expire — heal from the banner channel (fresh
+          // attachment URL by filename) instead of dropping the banner.
+          if (url && guild) {
+            const healed = await resolveBannerUrl(url, guild).catch(() => null);
+            if (healed) {
+              items.push(item.media?.url
+                ? { ...item, media: { ...item.media, url: healed } }
+                : { ...item, url: healed });
+            }
+          }
         }
         if (items.length) out.push({ ...comp, items });
         continue;
@@ -713,7 +724,7 @@ function stripBannerGalleries(components) {
 
 async function sendV2Message(channel, payload) {
   let clean = payload;
-  try { clean = { ...payload, components: await sanitizeBannerComponents(payload.components) }; } catch {}
+  try { clean = { ...payload, components: await sanitizeBannerComponents(payload.components, channel.guild || null) }; } catch {}
   const sent = await channel
     .send({
       ...clean,
@@ -806,7 +817,7 @@ async function updatePanelMessage(client, guild, logger, statusOverride = undefi
       staffCount,
       statusOverride: statusOverride !== undefined ? statusOverride : (record.statusOverride ?? null),
     }),
-  ]).catch(() => null);
+  ], guild).catch(() => null);
   await message
     .edit({
       components: panelComponents || [
@@ -1035,7 +1046,7 @@ async function handleVoteButton(interaction, client) {
   if (message) {
     const voteComponents = await sanitizeBannerComponents([
       buildVoteContainer(sessionId, nextVoters.length, requiredVotes),
-    ]).catch(() => null);
+    ], interaction.guild).catch(() => null);
     await message
       .edit({
         components: voteComponents || [buildVoteContainer(sessionId, nextVoters.length, requiredVotes)],
