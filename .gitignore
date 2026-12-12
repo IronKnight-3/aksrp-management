@@ -4,3 +4,4 @@ node_modules/
 warnings.json
 backups/
 reload-state.json
+.bot-commit
