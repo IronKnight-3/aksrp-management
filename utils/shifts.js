@@ -9,8 +9,9 @@ const training = require('./training');
 const infractions = require('./infractions'); // <-- ADDED
 
 const SHIFT_ELIGIBLE_ROLE_ID = '1459609014865236034';
-const ON_DUTY_ROLE_ID = '1459609014873620795';
-const ON_BREAK_ROLE_ID = '1459609014873620794';
+// Leaf module (no requires) so cyclic importers like infractions.js can
+// read these at load time — see utils/shiftConstants.js.
+const { ON_DUTY_ROLE_ID, ON_BREAK_ROLE_ID } = require('./shiftConstants');
 const SHIFT_ADMIN_ROLE_ID = '1482023429719724225';
 const SHIFT_LOG_CHANNEL_ID = '1482052375832297635';
 // Defaults only — core/timers.js overwrites these on the exports object

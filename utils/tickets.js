@@ -14,10 +14,16 @@ const TicketBlacklist = require('../models/TicketBlacklist');
 const Verification = require('../models/Verification');
 // Defensive: older erlcPunishments copies don't export this helper —
 // a missing profile-link builder must never kill ticket opening.
+// Resolved lazily at call time, NOT captured at load: tickets sits in a
+// require cycle (infractions -> tickets -> erlcPunishments), so reading
+// .buildRobloxProfileLink during load hit partially-initialized exports
+// (Node circular-dependency warning + permanently-undefined capture).
 const _erlcPunishments = (() => { try { return require('./erlcPunishments'); } catch { return {}; } })();
-const buildRobloxProfileLink = typeof _erlcPunishments.buildRobloxProfileLink === 'function'
-  ? _erlcPunishments.buildRobloxProfileLink
-  : (robloxId) => (robloxId ? `https://www.roblox.com/users/${robloxId}/profile` : null);
+function buildRobloxProfileLink(robloxId) {
+  const fn = _erlcPunishments.buildRobloxProfileLink;
+  if (typeof fn === 'function') return fn(robloxId);
+  return robloxId ? `https://www.roblox.com/users/${robloxId}/profile` : null;
+}
 const { resolveRobloxId } = require('./erlc');
 
 const PANEL_CHANNEL_ID = '1459609015809085492';

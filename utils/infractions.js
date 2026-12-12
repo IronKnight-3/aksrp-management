@@ -16,6 +16,7 @@ const {
   HIGH_RANK_THRESHOLD_INDEX, TEAM_TAGS, getMemberSeniority
 } = require('./ranks');
 const shifts = require('./shifts');
+const { ON_DUTY_ROLE_ID, ON_BREAK_ROLE_ID } = require('./shiftConstants'); // leaf: safe at load time despite shifts<->infractions cycle
 const loa = require('./loa');
 const rankSync = require('./rankSync');
 const tickets = require('./tickets');
@@ -75,8 +76,8 @@ const STAFF_ROLE_IDS = new Set([
   ...ALL_MANAGED_ROLE_IDS,
   HIGH_RANK_ROLE_ID,
   PROMOTABLE_STAFF_ROLE_ID,
-  shifts.ON_DUTY_ROLE_ID,
-  shifts.ON_BREAK_ROLE_ID,
+  ON_DUTY_ROLE_ID,
+  ON_BREAK_ROLE_ID,
   ...APPLICATION_STAFF_ROLE_IDS
 ]);
 
