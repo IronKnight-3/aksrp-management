@@ -22,7 +22,7 @@ client.once('clientReady', async () => {
         // One-time deploy confirmation DM to the server owner when the
         // commit actually changed — no need to watch the host console
         // after every push. Delayed so startup panels are up first.
-        if (prev?.botVersion && prev.botVersion !== botVersion) {
+        if (botVersion !== 'unknown' && prev?.botVersion !== botVersion) {
           setTimeout(async () => {
             try {
               const guild = await client.guilds.fetch(hbGuildId).catch(() => null);

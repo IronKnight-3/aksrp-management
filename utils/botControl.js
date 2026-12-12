@@ -119,29 +119,91 @@ async function setRaidModeDb(guildId, active, by, reason) {
 // safe.directory, since Wispbyte may run as a different user than the
 // repo owner — plain `git rev-parse` fails there with "dubious
 // ownership"), then falls back to reading .git directly.
-function resolveBotCommit() {
-  const root = path.join(__dirname, '..');
+function readCommitFromGitDir(gitDir) {
   try {
-    const out = require('child_process').execSync('git -c safe.directory=* rev-parse --short=7 HEAD', { cwd: root, encoding: 'utf8', timeout: 5000 }).trim();
-    if (out) return out;
-  } catch {}
-  try {
-    const head = fs.readFileSync(path.join(root, '.git', 'HEAD'), 'utf8').trim();
-    if (head.startsWith('ref:')) {
-      const ref = head.slice(4).trim();
-      const loose = path.join(root, '.git', ref);
-      if (fs.existsSync(loose)) return fs.readFileSync(loose, 'utf8').trim().slice(0, 7);
-      const packedPath = path.join(root, '.git', 'packed-refs');
-      if (fs.existsSync(packedPath)) {
-        const line = fs.readFileSync(packedPath, 'utf8').split('\n').find(l => l.endsWith(` ${ref}`));
+    const head = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8').trim();
+    if (!head.startsWith('ref:')) return head.slice(0, 7) || null;
+    const ref = head.slice(4).trim();
+    const bases = [gitDir];
+    try {
+      const cd = fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim();
+      if (cd) bases.push(path.resolve(gitDir, cd));
+    } catch {}
+    for (const base of bases) {
+      const loose = path.join(base, ref);
+      if (fs.existsSync(loose)) {
+        const v = fs.readFileSync(loose, 'utf8').trim();
+        if (v) return v.slice(0, 7);
+      }
+    }
+    for (const base of bases) {
+      const packed = path.join(base, 'packed-refs');
+      if (fs.existsSync(packed)) {
+        const line = fs.readFileSync(packed, 'utf8').split('\n').find(l => l.endsWith(' ' + ref));
         if (line) return line.slice(0, 7);
       }
-      return 'unknown';
     }
-    return head.slice(0, 7) || 'unknown';
+    return null;
   } catch {
-    return 'unknown';
+    return null;
   }
+}
+
+// Walk up from this file looking for .git (handles the repo root, a
+// worktree where .git is a file pointing at the real gitdir, and
+// panels that run the bot from a subdirectory).
+function findCommitManually() {
+  let dir = path.join(__dirname, '..');
+  for (let i = 0; i < 5; i++) {
+    const dot = path.join(dir, '.git');
+    try {
+      if (fs.existsSync(dot)) {
+        if (fs.statSync(dot).isDirectory()) {
+          const v = readCommitFromGitDir(dot);
+          if (v) return v;
+        } else {
+          const m = fs.readFileSync(dot, 'utf8').match(/^gitdir:\s*(.+)$/m);
+          if (m) {
+            const v = readCommitFromGitDir(path.resolve(dir, m[1].trim()));
+            if (v) return v;
+          }
+        }
+      }
+    } catch {}
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+let commitWarned = false;
+function resolveBotCommit() {
+  const root = path.join(__dirname, '..');
+  // 0. Deploy-stamped file (panel deploy step can write it while a git
+  //    checkout still exists, even if .git is stripped at runtime).
+  try {
+    const stamped = fs.readFileSync(path.join(root, '.bot-commit'), 'utf8').trim().split(/\s+/)[0];
+    if (stamped && stamped !== 'unknown') return stamped.slice(0, 64);
+  } catch {}
+  const errors = [];
+  // 1. git CLI (quoted safe.directory so sh can't glob-expand the *).
+  for (const cmd of ["git -c safe.directory='*' rev-parse --short=7 HEAD", 'git rev-parse --short=7 HEAD']) {
+    try {
+      const out = require('child_process').execSync(cmd, { cwd: root, encoding: 'utf8', timeout: 5000 }).trim();
+      if (out) return out;
+    } catch (e) {
+      errors.push(`${cmd.slice(0, 30)}: ${String(e.message || e).split('\n')[0].slice(0, 140)}`);
+    }
+  }
+  // 2. Manual .git read, walking up from this file.
+  const manual = findCommitManually();
+  if (manual) return manual;
+  if (!commitWarned) {
+    commitWarned = true;
+    console.warn(`[BotControl] Could not resolve git commit (version stamps as "unknown"). Looked for .bot-commit, git CLI and .git walking up from ${root}. Errors: ${errors.join(' | ') || 'none'}. If the host has no git binary and strips .git, add "git rev-parse --short=7 HEAD > .bot-commit" to the panel deploy steps. `);
+  }
+  return 'unknown';
 }
 
 async function touchBotHeartbeat(guildId, extras) {

@@ -259,7 +259,7 @@ module.exports = {
 
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `**Runtime & Deploy**\n` +
-        `<a:checkmark:1482036290022015014> **Bot Version:** ${botCommit}\n` +
+        `<a:checkmark:1482036290022015014> **Bot Version:** ${botCommit === 'unknown' ? 'unknown (see bot console)' : botCommit}\n` +
         `**Uptime:** ${upText} · **Memory:** ${memText} · **Node:** v${process.version.replace(/^v/, '')} · **Restarts:** ${restartsText}`
       ));
 
