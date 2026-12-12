@@ -11,10 +11,13 @@
     "pm2": "pm2 start index.js --name my-bot"
   },
   "dependencies": {
+    "@discordjs/voice": "^0.19.0",
     "axios": "^1.21.1",
     "discord.js": "^14.28.1",
     "dotenv": "^16.6.1",
     "mongoose": "^7.8.13",
+    "mpg123-decoder": "^1.0.0",
+    "opusscript": "^0.1.1",
     "pm2": "^5.4.3"
   }
 }
