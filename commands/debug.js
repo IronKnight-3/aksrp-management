@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 const { denyMissingRole } = require('../utils/permissions');
+const { resolveBotCommit } = require('../utils/botControl');
 
 function stripCommentsAndStrings(code) {
   let out = '';
@@ -96,8 +97,7 @@ module.exports = {
     const wsIcon = wsPing > 500 ? '<:hazard:1516053028258451456>' : '<a:checkmark:1482036290022015014>';
 
     // --- 1b. DEPLOY / RUNTIME STATE ---
-    let botCommit = 'unknown';
-    try { botCommit = require('child_process').execSync('git rev-parse --short=7 HEAD', { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 5000 }).trim() || 'unknown'; } catch {}
+    const botCommit = resolveBotCommit();
     const upSec = Math.floor(process.uptime());
     const upText = `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`;
     const memText = `${Math.round(process.memoryUsage().rss / 1048576)} MB RSS`;
@@ -232,10 +232,10 @@ module.exports = {
 
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `**Live Infrastructure Metrics**\n` +
-        `${wsIcon} **Discord Gateway:** \`${wsPing}ms\`\n` +
-        `${dbStatusIcon} **Database Connection:** \`${dbPing}\`\n` +
-        `<a:checkmark:1482036290022015014> **Bot Version:** \`${botCommit}\` · **Uptime:** \`${upText}\` · **Memory:** \`${memText}\` · **Node:** \`v${process.version.replace(/^v/, '')}\`\n` +
-        `<:arrow_right:1515840416107466853> **ER:LC API:** \`${erlcText}\` · **Banner Channel:** \`${bannerText}\` · **Heartbeat:** \`${heartbeatText}\``
+        `${wsIcon} **Discord Gateway:** ${wsPing}ms\n` +
+        `${dbStatusIcon} **Database Connection:** ${dbPing}\n` +
+        `<a:checkmark:1482036290022015014> **Bot Version:** ${botCommit} · **Uptime:** ${upText} · **Memory:** ${memText} · **Node:** v${process.version.replace(/^v/, '')}\n` +
+        `<:arrow_right:1515840416107466853> **ER:LC API:** ${erlcText} · **Banner Channel:** ${bannerText} · **Heartbeat:** ${heartbeatText}`
       ));
 
       container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
@@ -244,7 +244,7 @@ module.exports = {
         const failedText = report.failed.map(f => `**${f.file}**\n\`└─ Error:\` *${f.reason}*`).join('\n');
         container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<a:xmark:1482372774684000306> Critical Structural Failures**\n${failedText}`));
       } else {
-        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<a:checkmark:1482036290022015014> Critical Status**\n\`No critical failures. Core file structures intact.\``));
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<a:checkmark:1482036290022015014> Critical Status**\nNo critical failures. Core file structures intact.`));
       }
 
       container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
@@ -253,7 +253,7 @@ module.exports = {
         const warningText = report.warnings.map(w => `**${w.file}**\n${w.problems.map(p => `- ${p}`).join('\n')}`).join('\n\n');
         container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<:hazard:1516053028258451456> Static Code Warnings**\n${warningText}`));
       } else {
-        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<:hazard:1516053028258451456> Static Code Warnings**\n\`Clean. No optimizations required.\``));
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<:hazard:1516053028258451456> Static Code Warnings**\nClean. No optimizations required.`));
       }
 
       if (report.loadTimes.length > 0) {

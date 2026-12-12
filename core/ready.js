@@ -8,11 +8,10 @@ client.once('clientReady', async () => {
   // Dashboard liveness heartbeat: the web /api/status reads botHeartbeatAt
   // from the shared BotControl doc and shows the bot offline when it's
   // stale (>3 min, i.e. 3 missed beats). Touched now and every 60s.
-  const { touchBotHeartbeat } = require('../utils/botControl');
+  const { touchBotHeartbeat, resolveBotCommit } = require('../utils/botControl');
   const hbGuildId = process.env.GUILD_ID;
   if (hbGuildId) {
-    let botVersion = 'unknown';
-    try { botVersion = require('child_process').execSync('git rev-parse --short=7 HEAD', { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 5000 }).trim() || 'unknown'; } catch {}
+    const botVersion = resolveBotCommit();
     touchBotHeartbeat(hbGuildId, { botVersion, botStartedAt: new Date() });
     const hbTimer = setInterval(() => touchBotHeartbeat(hbGuildId), 60000);
     hbTimer.unref?.();

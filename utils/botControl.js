@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
 
 let BotControl;
@@ -112,6 +114,36 @@ async function setRaidModeDb(guildId, active, by, reason) {
 // Liveness heartbeat for the dashboard status page: stamps botHeartbeatAt
 // on the shared BotControl doc. Deliberately does NOT touch updatedAt (so
 // Bot Control edits keep their own audit timing). Never throws.
+// Short git commit of the running code, for deploy stamps (/debug +
+// the dashboard Bot Control tab). Tries the git CLI first (with
+// safe.directory, since Wispbyte may run as a different user than the
+// repo owner — plain `git rev-parse` fails there with "dubious
+// ownership"), then falls back to reading .git directly.
+function resolveBotCommit() {
+  const root = path.join(__dirname, '..');
+  try {
+    const out = require('child_process').execSync('git -c safe.directory=* rev-parse --short=7 HEAD', { cwd: root, encoding: 'utf8', timeout: 5000 }).trim();
+    if (out) return out;
+  } catch {}
+  try {
+    const head = fs.readFileSync(path.join(root, '.git', 'HEAD'), 'utf8').trim();
+    if (head.startsWith('ref:')) {
+      const ref = head.slice(4).trim();
+      const loose = path.join(root, '.git', ref);
+      if (fs.existsSync(loose)) return fs.readFileSync(loose, 'utf8').trim().slice(0, 7);
+      const packedPath = path.join(root, '.git', 'packed-refs');
+      if (fs.existsSync(packedPath)) {
+        const line = fs.readFileSync(packedPath, 'utf8').split('\n').find(l => l.endsWith(` ${ref}`));
+        if (line) return line.slice(0, 7);
+      }
+      return 'unknown';
+    }
+    return head.slice(0, 7) || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 async function touchBotHeartbeat(guildId, extras) {
   if (!guildId || mongoose.connection.readyState !== 1) return;
   try {
@@ -228,6 +260,7 @@ module.exports = {
   refreshBotControl,
   setRaidModeDb,
   touchBotHeartbeat,
+  resolveBotCommit,
   getBlockReason,
   maintenanceLines,
   systemForCommand,
