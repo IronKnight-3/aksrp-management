@@ -1,0 +1,34 @@
+const mongoose = require('mongoose');
+
+// Shared with the dashboard API (same collection): the server owner edits
+// this document from Administration → Bot Control / Discord tabs, and the
+// bot enforces it in core/interactions/index.js (see utils/botControl.js).
+const schema = new mongoose.Schema({
+  guildId: { type: String, required: true, unique: true },
+  disabledCommands: { type: [String], default: [] },
+  disabledSystems: { type: [String], default: [] },
+  disabledTicketTypes: { type: [String], default: [] },
+  maintenance: {
+    enabled: { type: Boolean, default: false },
+    eta: { type: String, default: '' },
+    message: { type: String, default: '' }
+  },
+  raidMode: {
+    active: { type: Boolean, default: false },
+    since: { type: Number, default: null },
+    by: { type: String, default: null },
+    reason: { type: String, default: null }
+  },
+  applications: {
+    enabled: { type: Boolean, default: true },
+    disabledTypes: { type: [String], default: [] }
+  },
+  joinLock: {
+    locked: { type: Boolean, default: false },
+    priorLevel: { type: Number, default: null }
+  },
+  updatedBy: { type: String, default: null },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('BotControl', schema);

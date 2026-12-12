@@ -1,0 +1,6 @@
+node_modules/
+.npm/
+.env
+warnings.json
+backups/
+reload-state.json

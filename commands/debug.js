@@ -1,0 +1,245 @@
+const { 
+  SlashCommandBuilder, 
+  MessageFlags, 
+  ContainerBuilder, 
+  TextDisplayBuilder, 
+  SeparatorBuilder, 
+  SeparatorSpacingSize 
+} = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+const mongoose = require('mongoose');
+const { denyMissingRole } = require('../utils/permissions');
+
+function stripCommentsAndStrings(code) {
+  let out = '';
+  let i = 0;
+  const n = code.length;
+  while (i < n) {
+    const c = code[i], c2 = code[i + 1];
+    if (c === '/' && c2 === '/') {
+      while (i < n && code[i] !== '\n') i++;
+      continue;
+    }
+    if (c === '/' && c2 === '*') {
+      i += 2;
+      while (i < n && !(code[i] === '*' && code[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') {
+      const quote = c;
+      out += ' ';
+      i++;
+      while (i < n && code[i] !== quote) {
+        if (code[i] === '\\') i++;
+        i++;
+      }
+      i++;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+function buildStatusContainer(accentColor, title, body) {
+  const container = new ContainerBuilder();
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${title}`));
+  container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(body));
+  return container;
+}
+
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName('debug')
+    .setDescription('Runs live infrastructure diagnostics and static code analysis (Staff Only)'),
+
+  async execute(interaction) {
+    const REQUIRED_ROLE_ID = '1482145804440305785';
+    
+    if (!interaction.member.roles.cache.has(REQUIRED_ROLE_ID) && interaction.user.id !== interaction.guild.ownerId) {
+      return denyMissingRole(interaction, REQUIRED_ROLE_ID);
+    }
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+    const report = {
+      warnings: [],
+      failed: [],
+      loadTimes: []
+    };
+
+    // --- 1. LIVE INFRASTRUCTURE DIAGNOSTICS ---
+    let dbPing = 'Disconnected';
+    let dbStatusIcon = '<:hazard:1516053028258451456>';
+    
+    try {
+      if (mongoose.connection.readyState === 1) {
+        const dbStart = Date.now();
+        await mongoose.connection.db.admin().ping();
+        const dbEnd = Date.now();
+        const latency = dbEnd - dbStart;
+        dbPing = `${latency}ms`;
+        dbStatusIcon = latency > 1500 ? '<:hazard:1516053028258451456>' : '<a:checkmark:1482036290022015014>';
+        
+        if (latency > 2000) report.warnings.push({ file: 'Database', problems: [`High DB Latency (${latency}ms). This WILL cause interaction timeouts.`]});
+      }
+    } catch (err) {
+      dbPing = 'Error';
+      report.failed.push({ file: 'Database', reason: 'Failed to execute database ping.' });
+    }
+
+    const wsPing = interaction.client.ws.ping;
+    const wsIcon = wsPing > 500 ? '<:hazard:1516053028258451456>' : '<a:checkmark:1482036290022015014>';
+
+    // --- 2. COMMAND PARSING & STATIC ANALYSIS ---
+    try {
+      const commandsPath = path.join(__dirname, '../commands');
+      
+      if (!fs.existsSync(commandsPath)) {
+        report.failed.push({ file: 'System Directory', reason: 'The commands/ source folder could not be located.' });
+      } else {
+        const getFilesRecursively = (dir) => {
+          let results = [];
+          const list = fs.readdirSync(dir);
+          list.forEach(file => {
+            const filePath = path.join(dir, file);
+            if (fs.statSync(filePath).isDirectory()) {
+              results = results.concat(getFilesRecursively(filePath));
+            } else if (file.endsWith('.js')) {
+              results.push(filePath);
+            }
+          });
+          return results;
+        };
+
+        const extractFunctionBodies = (code) => {
+          const bodies = [];
+          const funcStartRegex = /(?:async\s+)?function\s*\w*\s*\([^)]*\)\s*\{|(?:async\s+)?(?!(?:if|for|while|switch|catch)\b)\w+\s*\([^)]*\)\s*\{|(?:async\s*)?\([^)]*\)\s*=>\s*\{|(?:async\s*)?(?!(?:if|for|while|switch|catch)\b)\w+\s*=>\s*\{/g;
+          let match;
+          while ((match = funcStartRegex.exec(code)) !== null) {
+            const braceIdx = match.index + match[0].length - 1;
+            let depth = 0;
+            for (let i = braceIdx; i < code.length; i++) {
+              if (code[i] === '{') depth++;
+              else if (code[i] === '}') {
+                depth--;
+                if (depth === 0) { bodies.push(code.slice(braceIdx, i + 1)); break; }
+              }
+            }
+          }
+          return bodies;
+        };
+
+        const commandFiles = getFilesRecursively(commandsPath);
+
+        for (const filePath of commandFiles) {
+          const file = path.basename(filePath);
+          try {
+            const loadStart = performance.now();
+            const command = require(filePath);
+            const loadTime = performance.now() - loadStart;
+
+            if (loadTime > 50) {
+              report.loadTimes.push(`\`${file}\` (${Math.round(loadTime)}ms)`);
+            }
+
+            // Ignore files that are purely prefix commands or helper modules
+            const looksLikeIntendedCommand = command.data !== undefined || typeof command.execute === 'function';
+            if (!looksLikeIntendedCommand) continue;
+
+            const commandName = command.data?.name || command.name || 'unknown';
+            const fileContent = fs.readFileSync(filePath, 'utf8');
+            const codeOnly = stripCommentsAndStrings(fileContent);
+            const functionBodies = extractFunctionBodies(codeOnly);
+
+            let statusIssues = [];
+
+            const hasModalDeferCollision = functionBodies.some(
+              body => body.includes('interaction.showModal(') && body.includes('interaction.deferReply(')
+            );
+            if (hasModalDeferCollision) {
+              statusIssues.push('Contains a modal alongside `deferReply()` on the same interaction.');
+            }
+
+            // FIXED: Now accepts `message.` handlers for prefix commands
+            const hasOutputHandler = [
+              'interaction.reply(', 'interaction.editReply(', 'interaction.followUp(', 'interaction.showModal(',
+              'message.reply(', 'message.channel.send(', 'message.edit('
+            ].some(pattern => codeOnly.includes(pattern));
+            
+            if (!hasOutputHandler) {
+              statusIssues.push('Missing standard interaction output handlers.');
+            }
+
+            if (statusIssues.length > 0) {
+              report.warnings.push({ file: `\`${command.data ? '/' : ''}${commandName}\` (${file})`, problems: statusIssues });
+            }
+
+          } catch (fileErr) {
+            report.failed.push({ file, reason: `Parse Error: ${fileErr.message.substring(0, 50)}` });
+          }
+        }
+      }
+
+      // --- 3. BUILD THE VISUAL DASHBOARD ---
+      const accentColor = report.failed.length > 0 ? 0xED4245 : report.warnings.length > 0 ? 0xFEE75C : 0x57F287;
+      const container = new ContainerBuilder();
+      
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        '### System Diagnostic & Performance Report\n' +
+        'Live infrastructure latency and codebase health metrics.'
+      ));
+      
+      container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        `**Live Infrastructure Metrics**\n` +
+        `${wsIcon} **Discord Gateway:** \`${wsPing}ms\`\n` +
+        `${dbStatusIcon} **Database Connection:** \`${dbPing}\``
+      ));
+
+      container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+
+      if (report.failed.length > 0) {
+        const failedText = report.failed.map(f => `**${f.file}**\n\`└─ Error:\` *${f.reason}*`).join('\n');
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<a:xmark:1482372774684000306> Critical Structural Failures**\n${failedText}`));
+      } else {
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<a:checkmark:1482036290022015014> Critical Status**\n\`No critical failures. Core file structures intact.\``));
+      }
+
+      container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+
+      if (report.warnings.length > 0) {
+        const warningText = report.warnings.map(w => `**${w.file}**\n${w.problems.map(p => `- ${p}`).join('\n')}`).join('\n\n');
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<:hazard:1516053028258451456> Static Code Warnings**\n${warningText}`));
+      } else {
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**<:hazard:1516053028258451456> Static Code Warnings**\n\`Clean. No optimizations required.\``));
+      }
+
+      if (report.loadTimes.length > 0) {
+        container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+          `**<:developerr:1516086278142300210> Heavy Load Times (Event Loop Blockers)**\n` +
+          `These files took >50ms to parse, which can delay the bot's startup and response times:\n` +
+          report.loadTimes.join('\n')
+        ));
+      }
+
+      return await interaction.editReply({ 
+        components: [container.toJSON()], 
+        flags: MessageFlags.IsComponentsV2 
+      });
+
+    } catch (globalErr) {
+      console.error(globalErr);
+      return await interaction.editReply({ 
+        components: [buildStatusContainer(0xED4245, '<a:xmark:1482372774684000306> Critical Scan Failure', `The scan framework failed to complete: \`${globalErr.message}\``).toJSON()],
+        flags: MessageFlags.IsComponentsV2 
+      });
+    }
+  }
+};

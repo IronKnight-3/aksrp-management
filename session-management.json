@@ -1,0 +1,15 @@
+{
+  "panels": {
+    "panel:1459609014475166024": {
+      "_id": "panel:1459609014475166024",
+      "type": "panel",
+      "guildId": "1459609014475166024",
+      "channelId": "1482039980506349598",
+      "messageId": "1578825691460403303",
+      "statusOverride": "offline",
+      "createdAt": 1785493113740,
+      "updatedAt": 1796491778361
+    }
+  },
+  "votes": {}
+}

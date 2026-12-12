@@ -1,0 +1,866 @@
+const { ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, StringSelectMenuBuilder, MessageFlags, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
+const { SectionBuilder, ThumbnailBuilder } = require('@discordjs/builders');
+const WatchdogAlert = require('../models/WatchdogAlert');
+const erlc = require('./erlc');
+
+// ── Melonly-style watchdog: poll ER:LC KillLogs, flag likely Mass RDM /
+// RDM / VDM patterns with AI, post an alert staff can action from.
+//
+// Fixes over the previous version (which silently never produced alerts):
+//  1. It only ever checked client.guilds.cache.first() — an arbitrary
+//     guild. If that guild had no ER:LC API key configured, every poll
+//     threw "notConfigured", the old .catch(() => null) swallowed it, and
+//     the watchdog quietly did nothing forever. It now checks every guild
+//     the bot is in and skips ones without a key (logging once).
+//  2. ALL ER:LC/Groq errors were swallowed silently. They are now logged
+//     (throttled) so a bad API key / wrong channel / dead model is visible
+//     in the console instead of looking like "watchdog is broken".
+//  3. The Groq reply was parsed with a strict JSON.parse of the whole
+//     message and max_tokens was 150 — a reasoning model spends that
+//     budget thinking and returns empty/prose-wrapped text, which threw
+//     and was treated as "nothing flagged". Now: response.ok is checked,
+//     the first {...} block is extracted, max_tokens is 600, and the model
+//     honors GROQ_MODEL like automod does.
+//  4. First poll treated the entire kill-log backlog as brand new kills.
+//     It now seeds the seen-set on first poll without alerting on old kills.
+//  5. seenKills grew without bound and was shared across guilds. It is now
+//     per-guild and pruned.
+//  6. If the AI returned a target without a numeric Roblox ID, creating
+//     the alert threw a validation error unhandled inside the interval.
+//     The target is now resolved against the actual kill log, validated,
+//     and failures are logged instead of crashing/skipping silently.
+//  7. The alert channel was one hard-coded ID fetched globally. It now
+//     resolves per-guild (guild config → WATCHDOG_CHANNEL_ID env → the
+//     previous hard-coded ID) inside the guild being processed, and logs
+//     loudly if the channel can't be fetched.
+
+const DEFAULT_WATCHDOG_CHANNEL_ID = '1579531681126424676';
+const POLL_MS = 60000;
+const SEEN_CAP = 5000;
+const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+
+// guildId -> { seeded: boolean, keys: Set<string> }
+const guildState = new Map();
+// guildId -> timestamp of last logged error (throttle console spam)
+const lastErrorLogAt = new Map();
+const loggedNotConfigured = new Set();
+
+function stateForGuild(guildId) {
+  if (!guildState.has(guildId)) guildState.set(guildId, { seeded: false, keys: new Set() });
+  return guildState.get(guildId);
+}
+
+function logThrottled(key, message) {
+  const now = Date.now();
+  const last = lastErrorLogAt.get(key) || 0;
+  if (now - last < 15 * 60 * 1000) return;
+  lastErrorLogAt.set(key, now);
+  console.error(message);
+}
+
+function pruneSeenKeys(keys) {
+  if (keys.size <= SEEN_CAP) return;
+  const target = Math.floor(SEEN_CAP / 2);
+  for (const key of keys) {
+    if (keys.size <= target) break;
+    keys.delete(key); // Sets iterate in insertion order — oldest first
+  }
+}
+
+function extractJsonObject(text) {
+  if (!text) return null;
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+async function analyzeKillsWithAI(recentKills) {
+  if (!process.env.GROQ_API_KEY || recentKills.length === 0) return null;
+
+  const logsText = recentKills.map(k => `Killer: ${k.Killer} | Killed: ${k.Killed} | Time: ${k.Timestamp}`).join('\n');
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+        temperature: 0.1,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are an ER:LC moderation AI. Analyze these recent kill logs. Look for Mass RDM (one player killing multiple people rapidly), RDM, or suspicious patterns. If you detect a violation, reply in exactly this JSON format: {"flagged": true, "target": "KillerName:RobloxID", "type": "Mass RDM|RDM|VDM", "reason": "Short explanation"}. If it is normal gameplay, reply with {"flagged": false}.'
+          },
+          { role: 'user', content: logsText }
+        ],
+        max_tokens: 600
+      })
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      logThrottled('groq-http', `[Watchdog] Groq API returned HTTP ${res.status}: ${body.slice(0, 300)}`);
+      return null;
+    }
+
+    const data = await res.json().catch(() => null);
+    const raw = data?.choices?.[0]?.message?.content?.trim() || '';
+    const parsed = extractJsonObject(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
+
+    if (parsed?.flagged && parsed.target) return parsed;
+    return null;
+  } catch (e) {
+    console.error('[Watchdog] AI Analysis Error:', e);
+    return null;
+  }
+}
+
+// The AI is told to answer "KillerName:RobloxID", but it may omit the ID or
+// format it loosely. Resolve against the actual kill log (Killer is
+// "Name:Id" there) before giving up.
+function resolveTarget(aiResult, kills) {
+  const raw = String(aiResult?.target || '').trim();
+  let name = '';
+  let id = '';
+
+  const colon = raw.lastIndexOf(':');
+  if (colon > 0) {
+    name = raw.slice(0, colon).trim();
+    id = raw.slice(colon + 1).replace(/\D/g, '');
+  } else {
+    name = raw;
+  }
+
+  if (!id && raw) {
+    const hit = kills.find(k => {
+      const killer = String(k.Killer || '');
+      return killer === raw
+        || killer.split(':')[0]?.toLowerCase() === name.toLowerCase()
+        || (raw && killer.toLowerCase().startsWith(raw.toLowerCase()));
+    });
+    if (hit) {
+      const parts = String(hit.Killer).split(':');
+      if (!name) name = parts[0] || '';
+      id = (parts[1] || '').replace(/\D/g, '');
+    }
+  }
+
+  return { name: name || 'Unknown', id };
+}
+
+async function resolveWatchdogChannel(client, guild) {
+  let channelId = null;
+
+  try {
+    const { getGuildConfig } = require('./guildConfig');
+    const config = await getGuildConfig(guild.id);
+    channelId = config?.channels?.watchdogChannelId
+      || config?.channels?.watchdogChannel
+      || config?.settings?.watchdogChannelId
+      || null;
+  } catch { /* fall through to env/default */ }
+
+  channelId = channelId || process.env.WATCHDOG_CHANNEL_ID || DEFAULT_WATCHDOG_CHANNEL_ID;
+
+  const channel = await guild.channels.fetch(channelId).catch(() => null)
+    || await client.channels.fetch(channelId).catch(() => null);
+  return { channel, channelId };
+}
+
+// Roblox head-and-shoulders headshot URL for the alert thumbnail.
+// Fetched server-side (the thumbnails API sends no CORS headers, which
+// only matters in browsers); cached 10 min per user id, nulls included.
+const _headshotCache = new Map();
+async function robloxHeadshotUrl(userId) {
+  const id = String(userId || '');
+  if (!/^\d+$/.test(id)) return null;
+  const hit = _headshotCache.get(id);
+  if (hit && Date.now() - hit.at < 600000) return hit.url;
+  let url = null;
+  try {
+    const r = await fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${id}&size=150x150&format=Png&isCircular=false`, { signal: AbortSignal.timeout(4000) });
+    if (r.ok) {
+      const d = await r.json().catch(() => null);
+      url = d?.data?.find?.((it) => String(it.targetId) === id)?.imageUrl || null;
+    }
+  } catch { /* no thumbnail */ }
+  _headshotCache.set(id, { url, at: Date.now() });
+  if (_headshotCache.size > 500) _headshotCache.clear();
+  return url;
+}
+
+// ── Avatar watchdog ────────────────────────────────────────────────────
+// Scans online ER:LC players' Roblox avatars for inappropriate items:
+// equipped asset names are checked against a built-in default blocklist
+// (racist/hate slurs, misogynistic terms, sexual terms, profanity and
+// non-human features such as animal ears/heads/tails — override with
+// WATCHDOG_AVATAR_BLOCKLIST=term1,term2) and, when a Groq key is set,
+// the full-body avatar render is checked by a vision model
+// (GROQ_VISION_MODEL; disable with WATCHDOG_AVATAR_VISION=off). Flags
+// create a normal WatchdogAlert (alertType "Inappropriate Avatar") for
+// staff review — nothing is punished automatically. Per-player scans
+// are cached 10 min and an avatar alert dedupes for 7 days per player.
+const AVATAR_SCAN_TTL_MS = 600000;
+const AVATAR_ALERT_DEDUPE_MS = 7 * 86400000;
+const _avatarScanAt = new Map(); // `${guildId}:${robloxId}` -> last scan ts
+const _fullBodyCache = new Map();
+async function robloxFullBodyUrl(userId) {
+  const id = String(userId || '');
+  if (!/^\d+$/.test(id)) return null;
+  const hit = _fullBodyCache.get(id);
+  if (hit && Date.now() - hit.at < 600000) return hit.url;
+  let url = null;
+  try {
+    const r = await fetch(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${id}&size=352x352&format=Png&isCircular=false`, { signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      const d = await r.json().catch(() => null);
+      url = d?.data?.find?.((it) => String(it.targetId) === id)?.imageUrl || null;
+    }
+  } catch { /* no thumbnail */ }
+  _fullBodyCache.set(id, { url, at: Date.now() });
+  if (_fullBodyCache.size > 500) _fullBodyCache.clear();
+  return url;
+}
+
+async function robloxAvatarAssets(userId) {
+  const id = String(userId || '');
+  if (!/^\d+$/.test(id)) return [];
+  try {
+    const r = await fetch(`https://avatar.roblox.com/v1/users/${id}/avatar`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return [];
+    const d = await r.json().catch(() => null);
+    return Array.isArray(d?.assets) ? d.assets.map((a) => ({ id: a.id, name: String(a.name || ''), type: a.assetType?.name || 'Item' })) : [];
+  } catch { return []; }
+}
+
+async function robloxProfileNames(userId) {
+  const id = String(userId || '');
+  if (!/^\d+$/.test(id)) return [];
+  try {
+    const r = await fetch(`https://users.roblox.com/v1/users/${id}`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return [];
+    const d = await r.json().catch(() => null);
+    return [d?.name, d?.displayName].filter(Boolean);
+  } catch { return []; }
+}
+
+// ── Suspicious Roblox name check ─────────────────────────────────────────
+// Flags names containing reserved/targeting words — names BEGINNING
+// with "all"/"everyone"/"others", plus staff titles anywhere — which
+// can interfere with admin
+// commands that target every player at once. Override the token set
+// with WATCHDOG_NAME_BLOCKLIST=a,b,c; disable with WATCHDOG_NAME_SCAN=off.
+const SUSPICIOUS_NAME_TOKENS = new Set(['all', 'everyone', 'everybody', 'others', 'here', 'me', 'self', 'staff', 'admin', 'administrator', 'moderator', 'mod', 'owner', 'system', 'console', 'server', 'roblox', 'erlc', 'every1']);
+function suspiciousNameTokens() {
+  const env = String(process.env.WATCHDOG_NAME_BLOCKLIST || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const raw = env.length ? env : [...SUSPICIOUS_NAME_TOKENS];
+  const out = new Set();
+  for (const t of raw) { const toks = avatarTokens(t); if (toks.length) out.add(toks.join(' ')); }
+  return out;
+}
+function suspiciousNameHit(names) {
+  const set = suspiciousNameTokens();
+  // Targeting words flag only at the START of the name ("All…",
+  // "Everyone…", "Others…") — "Allen", "xXAllXx", "NotEveryone" pass.
+  const beginWords = ['all', 'everyone', 'everybody', 'others', 'every1']
+    .map((w) => avatarTokens(w).join(''))
+    .filter((w) => set.has(w));
+  const anywhere = new Set([...set].filter((t) => !beginWords.includes(t)));
+  for (const n of names) {
+    if (!n) continue;
+    const raw = String(n).trim().replace(/^[^A-Za-z0-9]+/, '');
+    const tokens = avatarTokens(raw);
+    for (const w of beginWords) {
+      if (tokens[0] === w) return { token: w, matched: raw };
+      const lead = raw.match(/^[A-Za-z]+/)?.[0];
+      if (lead && avatarTokens(lead).join('') === w) return { token: w, matched: raw };
+    }
+    for (const t of tokens) {
+      if (anywhere.has(t)) return { token: t, matched: raw };
+    }
+  }
+  return null;
+}
+
+// ── Avatar blocklist matching ──────────────────────────────────────────
+// Matching is token-based (camelCase split + leetspeak-normalized), NOT
+// raw substring — otherwise legit items false-flag ("grape" contains
+// "rape", "document" contains "cum", "ponytail" contains "tail").
+const AVATAR_ANIMALS = new Set(['cat', 'dog', 'bunny', 'rabbit', 'fox', 'wolf', 'bear', 'mouse', 'rat', 'hamster', 'squirrel', 'deer', 'moose', 'goat', 'sheep', 'cow', 'pig', 'horse', 'shark', 'dinosaur', 'dino', 'dragon', 'lion', 'tiger', 'leopard', 'cheetah', 'monkey', 'gorilla', 'ape', 'frog', 'toad', 'chicken', 'duck', 'owl', 'bird', 'eagle', 'panda', 'koala', 'raccoon', 'skunk', 'otter', 'beaver', 'hedgehog', 'bat', 'spider', 'snake', 'lizard', 'turtle', 'fish', 'octopus', 'squid']);
+function avatarTokens(s) {
+  const leet = { '0': 'o', '1': 'i', '2': 'z', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g', '@': 'a', '$': 's' };
+  return String(s || '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[01345789@$]/g, (c) => leet[c] || c)
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+}
+function avatarNameMatchesBlocklist(name, terms) {
+  const tokens = avatarTokens(name);
+  if (!tokens.length) return false;
+  for (const term of terms) {
+    const tt = avatarTokens(term);
+    if (!tt.length) continue;
+    if (tt.length === 1) {
+      const t = tt[0];
+      if (tokens.includes(t)) return true;
+      if (t.length >= 5 && tokens.some((tok) => tok.startsWith(t) || tok.endsWith(t))) return true;
+    } else {
+      outer: for (let i = 0; i + tt.length <= tokens.length; i++) {
+        for (let j = 0; j < tt.length; j++) { if (tokens[i + j] !== tt[j]) continue outer; }
+        return true;
+      }
+    }
+  }
+  // Non-human feature patterns: animal ears/head, animal mask/onesie,
+  // standalone tail ("ponytail" hair is a different token — safe).
+  for (let i = 0; i < tokens.length; i++) {
+    const prev = tokens[i - 1];
+    if ((tokens[i] === 'ears' || tokens[i] === 'ear' || tokens[i] === 'head') && prev && AVATAR_ANIMALS.has(prev)) return true;
+    if (tokens[i] === 'tail' && prev !== 'pony' && prev !== 'pigtail') return true;
+    if ((tokens[i] === 'mask' || tokens[i] === 'onesie' || tokens[i] === 'costume') && tokens.some((t) => AVATAR_ANIMALS.has(t))) return true;
+  }
+  return false;
+}
+
+// Built-in defaults (used unless WATCHDOG_AVATAR_BLOCKLIST is set on the
+// bot host, which replaces this list). Categories: sexual/explicit,
+// profanity/insults, racist & hate slurs, misogynistic/gendered slurs,
+// non-human creatures/features. Token-matched, so innocent words that
+// merely contain a term as a substring (grape, document, ponytail,
+// Essex, title) do not flag.
+const DEFAULT_AVATAR_BLOCKLIST = [
+  // sexual / explicit
+  'sex', 'sexual', 'sexually', 'sexy', 'porn', 'porno', 'pornographic', 'pornography', 'pornstar', 'pornhub',
+  'nude', 'naked', 'nudes', 'nudity', 'boob', 'boobs', 'tit', 'tits', 'breast', 'breasts', 'nipple', 'nipples',
+  'vagina', 'penis', 'erection', 'erect', 'horny', 'erotic', 'erotica', 'fetish', 'bdsm', 'masturbate',
+  'masturbating', 'masturbation', 'semen', 'sperm', 'cum', 'cumshot', 'orgasm', 'stripper', 'strippers',
+  'onlyfans', 'nsfw', 'hentai', 'ecchi', 'intercourse', 'rape', 'rapist', 'pedophile', 'paedophile', 'pedo',
+  'loli', 'shota', 'incest', 'bestiality', 'zoophilia',
+  // profanity / insults
+  'fuck', 'fucked', 'fucking', 'fucker', 'fuckers', 'motherfucker', 'fuckboy', 'fuckface', 'shit', 'shits',
+  'bullshit', 'shitty', 'asshole', 'assholes', 'bastard', 'bastards', 'dick', 'dickhead', 'dickwad', 'cock',
+  'cockhead', 'prick', 'pussy', 'bollocks', 'bugger', 'wanker', 'tosser', 'arsehole', 'dumbass', 'jackass',
+  'fatass', 'cunt', 'cuntface', 'twat',
+  // racist / hate slurs
+  'nigger', 'niggers', 'nigga', 'niggas', 'nignog', 'sandnigger', 'wetback', 'beaner', 'chink', 'chingchong',
+  'ching chong', 'gook', 'zipperhead', 'spic', 'kike', 'kikes', 'hymie', 'raghead', 'towelhead', 'coon', 'coons',
+  'darkie', 'darky', 'darkies', 'pickaninny', 'mammy', 'redskin', 'redskins', 'squaw', 'injun', 'jap', 'japs',
+  'paki', 'pakis', 'abbo', 'boong', 'pikey', 'halfbreed', 'nazi', 'nazis', 'hitler', 'swastika', 'sieg heil',
+  'heil hitler', 'white power', 'master race', 'kkk', 'klansman', 'aryan',
+  // misogynistic / gendered & other slurs
+  'bitch', 'bitches', 'bitchy', 'whore', 'whores', 'slut', 'sluts', 'slutty', 'thot', 'bimbo', 'feminazi',
+  'gold digger', 'tranny', 'trannies', 'shemale', 'ladyboy', 'ladyboys', 'dyke', 'dykes', 'faggot', 'faggots',
+  'fag', 'fags', 'retard', 'retarded', 'retards', 'sperg', 'spaz', 'mongoloid', 'mong', 'cripple',
+  // non-human creatures & features
+  'furry', 'furries', 'fursona', 'anthro', 'neko', 'kemonomimi', 'beastman', 'monster', 'monsters', 'zombie',
+  'zombies', 'alien', 'aliens', 'goblin', 'goblins', 'orc', 'orcs', 'werewolf', 'vampire', 'vampires', 'demon',
+  'demons', 'demonic', 'devil', 'devils', 'dragon', 'dragons', 'robot', 'robots', 'robotic', 'android',
+  'androids', 'cyborg', 'mech', 'animal', 'animals', 'paw', 'paws', 'hoof', 'hooves', 'snout', 'muzzle',
+  'whiskers', 'fangs', 'claw', 'claws',
+];
+function avatarBlocklistTerms() {
+  const env = String(process.env.WATCHDOG_AVATAR_BLOCKLIST || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return env.length ? env : DEFAULT_AVATAR_BLOCKLIST;
+}
+
+async function analyzeAvatarWithVision(username, imageUrl) {
+  if (!process.env.GROQ_API_KEY || !imageUrl) return null;
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
+        temperature: 0.1,
+        max_tokens: 300,
+        messages: [
+          { role: 'system', content: 'You moderate a Roblox ER:LC roleplay server. You are shown a player\'s full-body Roblox avatar render. Flag it ONLY if it is clearly inappropriate: sexualized or nude-looking body/shirt/pants designs, explicit or offensive text/symbols drawn on the avatar or clothing, gore, hate or extremist symbols, or obscene imagery. Normal game outfits, uniforms, faces, hats, hair, toy/game weapons and accessories are FINE and must not be flagged. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.' },
+          { role: 'user', content: [
+            { type: 'text', text: `Avatar of Roblox user ${username}. Is it clearly inappropriate per the rules?` },
+            { type: 'image_url', image_url: { url: imageUrl } }
+          ] }
+        ]
+      })
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      logThrottled('avatar-vision-http', `[Watchdog] Avatar vision check HTTP ${res.status}: ${body.slice(0, 200)} (check GROQ_VISION_MODEL)`);
+      return null;
+    }
+    const data = await res.json().catch(() => null);
+    const raw = data?.choices?.[0]?.message?.content?.trim() || '';
+    const parsed = extractJsonObject(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
+    return parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
+  } catch (e) {
+    logThrottled('avatar-vision-err', `[Watchdog] Avatar vision check failed: ${e.message}`);
+    return null;
+  }
+}
+
+// ER:LC Players entries: "Username:RobloxId" strings or objects — mirror
+// the dashboard API's parsing so both sides resolve the same id.
+function parseAvatarPlayer(p) {
+  if (!p) return { name: '', id: '' };
+  if (typeof p === 'string') {
+    const ci = p.lastIndexOf(':');
+    if (ci > 0 && /^\d+$/.test(p.slice(ci + 1))) return { name: p.slice(0, ci), id: p.slice(ci + 1) };
+    return { name: p, id: '' };
+  }
+  let id = p.RobloxId ?? p.robloxId ?? p.UserId ?? p.userId ?? p.Id ?? p.id ?? '';
+  let name = p.Player || p.player || p.Username || p.username || p.Name || p.name || '';
+  if (!id && typeof name === 'string') {
+    const ci = name.lastIndexOf(':');
+    if (ci > 0 && /^\d+$/.test(name.slice(ci + 1))) { id = name.slice(ci + 1); name = name.slice(0, ci); }
+  }
+  return { name: String(name || 'Unknown'), id: /^\d+$/.test(String(id)) ? String(id) : '' };
+}
+
+async function resolveOnDutyRoleId(guild) {
+  let id = null;
+  try { id = require('./shifts').ON_DUTY_ROLE_ID; } catch { /* ignore */ }
+  if (!id && process.env.ON_DUTY_ROLE_ID) id = process.env.ON_DUTY_ROLE_ID;
+  if (id && !guild.roles.cache.has(id)) id = null;
+  return id;
+}
+
+async function pingOnDutyRole(channel, guild) {
+  const onDutyRoleId = await resolveOnDutyRoleId(guild);
+  if (!onDutyRoleId) return;
+  try {
+    const ping = await channel.send({ content: `<@&${onDutyRoleId}>`, allowedMentions: { roles: [onDutyRoleId] } });
+    await ping.delete().catch(() => null);
+  } catch { /* ping is best-effort */ }
+}
+
+function buildWatchdogSelectMenu(guild, alertId) {
+  return new StringSelectMenuBuilder()
+    .setCustomId(`watchdog_action_${alertId}`)
+    .setPlaceholder('Select an action to take...')
+    .addOptions([
+      { label: 'Warn', value: 'warn', emoji: serverEmojiFor(guild, ['warn', 'warning'], FALLBACK_SERVER_EMOJIS.warn) },
+      { label: 'Kick', value: 'kick', emoji: serverEmojiFor(guild, ['kick', 'boot']) },
+      { label: 'Ban', value: 'ban', emoji: serverEmojiFor(guild, ['ban', 'hammer', 'gavel']) },
+      { label: 'Teleport', value: 'teleport', emoji: serverEmojiFor(guild, ['teleport', 'rocket', 'warp', 'ship'], FALLBACK_SERVER_EMOJIS.teleport) },
+      { label: 'Bolo', value: 'bolo', emoji: serverEmojiFor(guild, ['bolo', 'detective', 'spy', 'magnif'], FALLBACK_SERVER_EMOJIS.bolo) },
+      { label: 'Dismiss', value: 'dismiss', emoji: serverEmojiFor(guild, ['xmark', 'dismiss', 'cancel'], FALLBACK_SERVER_EMOJIS.dismiss) }
+    ].map((o) => o.emoji ? o : { label: o.label, value: o.value }));
+}
+
+async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Avatar', fullBodyUrl, flaggedAssets, repeatWindowCount, suggestedPunishment }) {
+  const { channel, channelId } = await resolveWatchdogChannel(client, guild);
+  if (!channel) {
+    console.error(`[Watchdog] ${guild.name}: could not fetch watchdog channel ${channelId}. Avatar alert ${alert._id} saved to the database only.`);
+    return;
+  }
+  const avatarUrl = await robloxHeadshotUrl(alert.targetRobloxId).catch(() => null);
+  const headerSection = new SectionBuilder()
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `<:hazard:1516053028258451456> **Watchdog Alert — ${title}**\n` +
+      `**Target:** [${alert.targetUsername}](https://www.roblox.com/users/${alert.targetRobloxId}/profile) (\`${alert.targetRobloxId}\`)\n` +
+      `> ${alert.aiReason}\n` +
+      (repeatWindowCount > 0
+        ? `> **Repeat offender:** alert #${repeatWindowCount + 1} in 7 days — suggested punishment: **${suggestedPunishment}**`
+        : `> **Suggested punishment:** ${suggestedPunishment}`)
+    ));
+  if (avatarUrl) headerSection.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
+
+  const container = new ContainerBuilder();
+  if (typeof container.setAccentColor === 'function') container.setAccentColor(0xe11d48);
+  container.addSectionComponents(headerSection);
+  if (fullBodyUrl) {
+    container
+      .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+      .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(fullBodyUrl).setDescription(`Current avatar of ${alert.targetUsername}`)));
+  }
+  if (flaggedAssets && flaggedAssets.length) {
+    container
+      .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Flagged items**\n\`\`\`\n${flaggedAssets.slice(0, 8).map((a) => `${a.type}: ${a.name} (${a.id})`).join('\n')}\n\`\`\``));
+  }
+  const onDutyRoleId = await resolveOnDutyRoleId(guild);
+  if (onDutyRoleId) {
+    container
+      .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
+  }
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id)));
+
+  const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
+    console.error(`[Watchdog] ${guild.name}: failed to post avatar alert:`, err.message);
+    return null;
+  });
+  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); }
+  if (msg) await pingOnDutyRole(channel, guild);
+}
+
+async function scanAvatarsForGuild(client, guild) {
+  if (process.env.WATCHDOG_AVATAR_SCAN === 'off') return;
+  const blocklist = avatarBlocklistTerms();
+  const visionOn = !!process.env.GROQ_API_KEY && process.env.WATCHDOG_AVATAR_VISION !== 'off';
+  const nameScanOn = process.env.WATCHDOG_NAME_SCAN !== 'off';
+  if (!blocklist.length && !visionOn && !nameScanOn) {
+    logThrottled(`avatar-idle-${guild.id}`, `[Watchdog] ${guild.name}: avatar scan idle — no blocklist terms configured and vision check off (set GROQ_API_KEY).`);
+    return;
+  }
+  let data;
+  try {
+    data = await erlc.getServerInfo(guild.id, { Players: true });
+  } catch (err) {
+    if (!err?.notConfigured) logThrottled(`avatar-players-${guild.id}`, `[Watchdog] ${guild.name}: could not fetch Players for avatar scan: ${err.message}`);
+    return;
+  }
+  const players = Array.isArray(data?.Players) ? data.Players : [];
+  const seenIds = new Set();
+  for (const p of players) {
+    const { name, id } = parseAvatarPlayer(p);
+    if (!id || seenIds.has(id)) continue;
+    seenIds.add(id);
+    const cacheKey = `${guild.id}:${id}`;
+    if (Date.now() - (_avatarScanAt.get(cacheKey) || 0) < AVATAR_SCAN_TTL_MS) continue;
+    _avatarScanAt.set(cacheKey, Date.now());
+    if (_avatarScanAt.size > 2000) _avatarScanAt.clear();
+
+    const dupFor = (alertType) => WatchdogAlert.findOne({
+      guildId: guild.id, targetRobloxId: id, alertType,
+      createdAt: { $gte: new Date(Date.now() - AVATAR_ALERT_DEDUPE_MS) }
+    }).catch(() => null);
+
+    // ── Suspicious-name check (in-game name + Roblox profile names) ──
+    if (nameScanOn) {
+      const profileNames = await robloxProfileNames(id).catch(() => []);
+      const nameHit = suspiciousNameHit([name, ...profileNames]);
+      if (nameHit && !(await dupFor('Suspicious Name'))) {
+        const nameReason = `Roblox name "${nameHit.matched}" contains the reserved targeting word "${nameHit.token}" — names like this can interfere with admin commands that target every player at once. Ask them to change it.`;
+        const nameRepeat = await WatchdogAlert.countDocuments({
+          guildId: guild.id, targetRobloxId: id,
+          createdAt: { $gte: new Date(Date.now() - 7 * 86400000) }
+        }).catch(() => 0);
+        const nameSuggested = nameRepeat >= 2 ? 'Ban' : nameRepeat === 1 ? 'Kick' : 'Warn';
+        try {
+          const nameAlert = await WatchdogAlert.create({
+            guildId: guild.id,
+            targetUsername: name || 'Unknown',
+            targetRobloxId: id,
+            alertType: 'Suspicious Name',
+            aiReason: nameReason,
+            recentKills: [],
+            suggestedPunishment: nameSuggested,
+            repeatWindowCount: nameRepeat,
+            avatarEvidence: { nameToken: nameHit.token, matchedName: nameHit.matched, scannedAt: new Date() }
+          });
+          console.log(`[Watchdog] ${guild.name}: suspicious-name alert for ${name} (${id}) — ${nameReason}`);
+          await postAvatarAlert(client, guild, nameAlert, { title: 'Suspicious Name', fullBodyUrl: null, flaggedAssets: [], repeatWindowCount: nameRepeat, suggestedPunishment: nameSuggested }).catch((err) => {
+            console.error(`[Watchdog] ${guild.name}: suspicious-name alert post failed:`, err.message);
+          });
+        } catch (err) {
+          console.error(`[Watchdog] ${guild.name}: failed to create suspicious-name alert for ${name} (${id}):`, err.message);
+        }
+      }
+    }
+
+    // ── Avatar item / vision check ──
+    if (await dupFor('Inappropriate Avatar')) continue;
+
+    const assets = await robloxAvatarAssets(id).catch(() => []);
+    const flaggedAssets = blocklist.length ? assets.filter((a) => avatarNameMatchesBlocklist(a.name, blocklist)) : [];
+    const fullBodyUrl = await robloxFullBodyUrl(id).catch(() => null);
+    const visionReason = visionOn ? await analyzeAvatarWithVision(name, fullBodyUrl).catch(() => null) : null;
+    if (!flaggedAssets.length && !visionReason) continue;
+
+    const reasonParts = [];
+    if (flaggedAssets.length) reasonParts.push(`Blocklisted avatar item(s): ${flaggedAssets.slice(0, 5).map((a) => `${a.name} (${a.type}, ${a.id})`).join('; ')}.`);
+    if (visionReason) reasonParts.push(`AI vision flagged the avatar render: ${visionReason}`);
+    const reason = reasonParts.join(' ');
+
+    const repeatWindowCount = await WatchdogAlert.countDocuments({
+      guildId: guild.id, targetRobloxId: id,
+      createdAt: { $gte: new Date(Date.now() - 7 * 86400000) }
+    }).catch(() => 0);
+    const suggestedPunishment = repeatWindowCount >= 2 ? 'Ban' : repeatWindowCount === 1 ? 'Kick' : 'Warn';
+
+    let alert;
+    try {
+      alert = await WatchdogAlert.create({
+        guildId: guild.id,
+        targetUsername: name || 'Unknown',
+        targetRobloxId: id,
+        alertType: 'Inappropriate Avatar',
+        aiReason: reason,
+        recentKills: [],
+        suggestedPunishment,
+        repeatWindowCount,
+        avatarEvidence: { flaggedAssets, visionReason, scannedAt: new Date() }
+      });
+    } catch (err) {
+      console.error(`[Watchdog] ${guild.name}: failed to create avatar alert for ${name} (${id}):`, err.message);
+      continue;
+    }
+    console.log(`[Watchdog] ${guild.name}: avatar alert for ${name} (${id}) — ${reason}`);
+    await postAvatarAlert(client, guild, alert, { fullBodyUrl, flaggedAssets, repeatWindowCount, suggestedPunishment }).catch((err) => {
+      console.error(`[Watchdog] ${guild.name}: avatar alert post failed:`, err.message);
+    });
+  }
+}
+
+// Server (custom guild) emojis for the alert action select — no unicode
+// emoji. Resolved at runtime from the guild's own emoji list by name
+// keyword (so kick/ban get proper server emojis if the guild has them
+// uploaded), with known-good server emojis as fallbacks.
+const FALLBACK_SERVER_EMOJIS = {
+  warn: { id: '1516053028258451456', name: 'hazard' },
+  teleport: { id: '1515840437091303557', name: 'plane' },
+  bolo: { id: '1515840433547116685', name: 'id_card' },
+  dismiss: { id: '1482372774684000306', name: 'xmark', animated: true },
+};
+function serverEmojiFor(guild, keywords, fallback) {
+  try {
+    const all = [...guild.emojis.cache.values()];
+    for (const kw of keywords) {
+      const hit = all.find((e) => e.name && e.name.toLowerCase().includes(kw));
+      if (hit) return { id: hit.id, name: hit.name, ...(hit.animated ? { animated: true } : {}) };
+    }
+  } catch { /* fall through to fallback */ }
+  return fallback || undefined;
+}
+
+// Full watchdog reset for a guild — used when the ER:LC server goes
+// down or its kill log wipes. Clears seen-kill tracking (so the next
+// successful poll re-seeds from the then-current log instead of
+// analyzing a dead session's backlog) and the per-player avatar scan
+// cache (everyone gets re-scanned fresh in the new session).
+function resetWatchdogGuildState(guildId) {
+  const state = stateForGuild(guildId);
+  state.keys.clear();
+  state.seeded = false;
+  for (const key of _avatarScanAt.keys()) {
+    if (key.startsWith(`${guildId}:`)) _avatarScanAt.delete(key);
+  }
+}
+
+async function processGuild(client, guild) {
+  const state = stateForGuild(guild.id);
+
+  let data;
+  try {
+    data = await erlc.getServerInfo(guild.id, { KillLogs: true });
+  } catch (err) {
+    if (err?.notConfigured) {
+      if (!loggedNotConfigured.has(guild.id)) {
+        loggedNotConfigured.add(guild.id);
+        console.log(`[Watchdog] Skipping ${guild.name} (${guild.id}) — no ER:LC API key configured for this guild.`);
+      }
+      return;
+    }
+    resetWatchdogGuildState(guild.id);
+    logThrottled(`erlc-${guild.id}`, `[Watchdog] ER:LC unreachable for ${guild.name} (${guild.id}): ${err.message} — watchdog state reset; will re-seed when the server is back.`);
+    return;
+  }
+
+  const killLogs = Array.isArray(data?.KillLogs) ? data.KillLogs : [];
+
+  // Server restarted / log wiped: KillLogs came back empty after having
+  // entries — reset and let the seed branch below re-seed cleanly.
+  if (state.seeded && killLogs.length === 0 && state.keys.size > 0) {
+    resetWatchdogGuildState(guild.id);
+    console.log(`[Watchdog] ${guild.name}: ER:LC kill log is empty (server reset?) — watchdog state reset, re-seeding.`);
+  }
+
+  // First poll for this guild: remember everything already in the log so
+  // only kills that happen after startup are analyzed.
+  if (!state.seeded) {
+    for (const k of killLogs) state.keys.add(`${k.Timestamp}-${k.Killer}-${k.Killed}`);
+    pruneSeenKeys(state.keys);
+    state.seeded = true;
+    console.log(`[Watchdog] ${guild.name}: seeded ${state.keys.size} existing kill(s); watching for new ones.`);
+    await scanAvatarsForGuild(client, guild).catch((err) => console.error(`[Watchdog] ${guild.name}: avatar scan failed:`, err.message));
+    return;
+  }
+
+  const newKills = killLogs.filter(k => {
+    const key = `${k.Timestamp}-${k.Killer}-${k.Killed}`;
+    if (state.keys.has(key)) return false;
+    state.keys.add(key);
+    return true;
+  });
+  pruneSeenKeys(state.keys);
+
+  await scanAvatarsForGuild(client, guild).catch((err) => console.error(`[Watchdog] ${guild.name}: avatar scan failed:`, err.message));
+
+  if (newKills.length === 0) return;
+
+  console.log(`[Watchdog] ${guild.name}: ${newKills.length} new kill(s) detected — analyzing.`);
+
+  // Deterministic heuristic (works even without a Groq key, and catches
+  // repeats the AI might rationalize away): same killer >=2x in 10 min.
+  const counts = new Map();
+  let anyParsableTimestamp = false;
+  for (const k of killLogs) {
+    const t = Date.parse(k.Timestamp);
+    if (!Number.isNaN(t)) {
+      anyParsableTimestamp = true;
+      if (Date.now() - t <= 10 * 60e3) {
+        const id = String(k.Killer || '?');
+        counts.set(id, (counts.get(id) || 0) + 1);
+      }
+    }
+  }
+  if (!anyParsableTimestamp) {
+    // ER:LC timestamps in an unexpected format — fall back to counting
+    // this poll's new kills (roughly the last minute of activity).
+    for (const k of newKills) {
+      const id = String(k.Killer || '?');
+      counts.set(id, (counts.get(id) || 0) + 1);
+    }
+  }
+  const topEntry = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] || [null, 0];
+  const heuristicFlag = topEntry[1] >= 2 && topEntry[0]
+    ? { target: topEntry[0], type: topEntry[1] >= 3 ? 'Mass RDM' : 'RDM', reason: `${topEntry[1]} kills by the same player in the last 10 minutes (heuristic detection).` }
+    : null;
+
+  const aiResult = await analyzeKillsWithAI(newKills).catch(() => null);
+  const verdict = aiResult || heuristicFlag;
+  if (!verdict) return; // lone kill with no pattern = normal gameplay
+  const flagged = verdict;
+
+  const { name: targetName, id: targetId } = resolveTarget(flagged, newKills);
+  if (!targetId) {
+    console.error(`[Watchdog] ${guild.name}: flagged "${flagged.target}" but no numeric Roblox ID could be resolved — alert skipped. Raw verdict:`, flagged);
+    return;
+  }
+
+  // Don't spam a fresh alert for the same player on every poll.
+  const recentDuplicate = await WatchdogAlert.findOne({
+    guildId: guild.id,
+    targetRobloxId: targetId,
+    status: 'pending',
+    createdAt: { $gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) }
+  }).catch(() => null);
+  if (recentDuplicate) {
+    console.log(`[Watchdog] ${guild.name}: ${targetName} (${targetId}) already has a pending alert — not duplicating.`);
+    return;
+  }
+
+  // Repeat-offender escalation: prior alerts for this player in the last
+  // 7 days drive a suggested punishment ladder — 1st alert → Warn,
+  // 2nd → Kick, 3rd+ → Ban. Stored on the alert (dashboard + dossier
+  // read the same fields) and shown on the card.
+  const repeatWindowCount = await WatchdogAlert.countDocuments({
+    guildId: guild.id,
+    targetRobloxId: targetId,
+    createdAt: { $gte: new Date(Date.now() - 7 * 86400000) }
+  }).catch(() => 0);
+  const suggestedPunishment = repeatWindowCount >= 2 ? 'Ban' : repeatWindowCount === 1 ? 'Kick' : 'Warn';
+
+  let alert;
+  try {
+    alert = await WatchdogAlert.create({
+      guildId: guild.id,
+      targetUsername: targetName,
+      targetRobloxId: targetId,
+      alertType: String(flagged.type || 'RDM'),
+      aiReason: String(flagged.reason || 'Flagged by Watchdog AI from recent kill logs.'),
+      recentKills: newKills.slice(-5).map((k) => `${k.Killer} killed ${k.Killed}`),
+      suggestedPunishment,
+      repeatWindowCount
+    });
+  } catch (err) {
+    console.error(`[Watchdog] ${guild.name}: failed to create alert for ${targetName} (${targetId}):`, err.message);
+    return;
+  }
+
+  console.log(`[Watchdog] ${guild.name}: alert created for ${targetName} (${targetId}) — ${flagged.type || 'RDM'}: ${flagged.reason || ''}`);
+
+  const { channel, channelId } = await resolveWatchdogChannel(client, guild);
+  if (!channel) {
+    console.error(`[Watchdog] ${guild.name}: could not fetch watchdog channel ${channelId} (does it exist in this guild, and can the bot post there?). Alert ${alert._id} saved to the database only.`);
+    return;
+  }
+
+  // Offender headshot thumbnail beside the header (Section accessory),
+  // fetched server-side from Roblox; falls back to a text-only header.
+  const avatarUrl = await robloxHeadshotUrl(targetId).catch(() => null);
+  const headerSection = new SectionBuilder()
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `<:hazard:1516053028258451456> **Watchdog Alert — ${flagged.type}**\n` +
+      `**Target:** [${targetName}](https://www.roblox.com/users/${targetId}/profile) (\`${targetId}\`)\n` +
+      `> ${flagged.reason}\n` +
+      (repeatWindowCount > 0
+        ? `> **Repeat offender:** alert #${repeatWindowCount + 1} in 7 days — suggested punishment: **${suggestedPunishment}**`
+        : `> **Suggested punishment:** ${suggestedPunishment}`)
+    ));
+  if (avatarUrl) headerSection.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
+
+  const killsText = newKills.slice(-5)
+    .map((k) => `${String(k.Killer).replace(/:\d+$/, '')} killed ${String(k.Killed).replace(/:\d+$/, '')}`)
+    .join('\n');
+
+  const container = new ContainerBuilder();
+  if (typeof container.setAccentColor === 'function') container.setAccentColor(0xe11d48);
+  container
+    .addSectionComponents(headerSection)
+    .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Recent kills**\n\`\`\`\n${killsText}\n\`\`\``));
+
+  const selectMenu = buildWatchdogSelectMenu(guild, alert._id);
+
+  // CC the on-duty role in the alert. The role id comes from the same
+  // source shifts use (utils/shifts ON_DUTY_ROLE_ID).
+  let onDutyRoleId = null;
+  try { onDutyRoleId = require('./shifts').ON_DUTY_ROLE_ID; } catch { /* ignore */ }
+  if (!onDutyRoleId && process.env.ON_DUTY_ROLE_ID) onDutyRoleId = process.env.ON_DUTY_ROLE_ID;
+  if (onDutyRoleId && !guild.roles.cache.has(onDutyRoleId)) onDutyRoleId = null;
+  if (onDutyRoleId) {
+    container
+      .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
+  }
+
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(selectMenu));
+
+  const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
+    console.error(`[Watchdog] ${guild.name}: failed to post alert to #${channel.name}:`, err.message);
+    return null;
+  });
+  if (msg) {
+    alert.messageId = msg.id;
+    await alert.save().catch(() => null);
+  }
+  if (msg) await pingOnDutyRole(channel, guild);
+}
+
+let tickRunning = false;
+
+async function processWatchdog(client) {
+  if (tickRunning) return;
+  tickRunning = true;
+  try {
+    for (const guild of client.guilds.cache.values()) {
+      await processGuild(client, guild).catch(err => {
+        console.error(`[Watchdog] Error processing guild ${guild?.id}:`, err);
+      });
+    }
+  } finally {
+    tickRunning = false;
+  }
+}
+
+function startWatchdog(client) {
+  console.log('[Watchdog] AI Detection loop started (polling every 60s, all guilds with an ER:LC key).');
+  if (!process.env.GROQ_API_KEY) {
+    console.warn('[Watchdog] GROQ_API_KEY is not set on the bot host — AI analysis disabled; heuristic detection (repeat kills) still active. Set GROQ_API_KEY in the bot env to enable AI RDM/VDM analysis.');
+  }
+  console.log(`[Watchdog] Avatar scan ${process.env.WATCHDOG_AVATAR_SCAN === 'off' ? 'DISABLED (WATCHDOG_AVATAR_SCAN=off)' : 'armed'} — blocklist: ${process.env.WATCHDOG_AVATAR_BLOCKLIST ? 'env override' : 'built-in defaults'} (${avatarBlocklistTerms().length} terms); vision check ${process.env.GROQ_API_KEY && process.env.WATCHDOG_AVATAR_VISION !== 'off' ? 'on' : 'off (set GROQ_API_KEY to enable)'}; name scan ${process.env.WATCHDOG_NAME_SCAN === 'off' ? 'off' : 'on'}.`);
+  // First tick shortly after startup to seed seen-kills, then poll.
+  setTimeout(() => { processWatchdog(client).catch(() => null); }, 5000);
+  setInterval(() => { processWatchdog(client).catch(() => null); }, POLL_MS);
+}
+
+module.exports = { startWatchdog };
