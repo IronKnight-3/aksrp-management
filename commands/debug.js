@@ -95,6 +95,40 @@ module.exports = {
     const wsPing = interaction.client.ws.ping;
     const wsIcon = wsPing > 500 ? '<:hazard:1516053028258451456>' : '<a:checkmark:1482036290022015014>';
 
+    // --- 1b. DEPLOY / RUNTIME STATE ---
+    let botCommit = 'unknown';
+    try { botCommit = require('child_process').execSync('git rev-parse --short=7 HEAD', { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 5000 }).trim() || 'unknown'; } catch {}
+    const upSec = Math.floor(process.uptime());
+    const upText = `${Math.floor(upSec / 3600)}h ${Math.floor((upSec % 3600) / 60)}m`;
+    const memText = `${Math.round(process.memoryUsage().rss / 1048576)} MB RSS`;
+    let erlcText = 'no key configured';
+    try {
+      const erlcKey = process.env.ERLC_API_KEY || process.env.ERLC_SERVER_KEY || '';
+      if (erlcKey) {
+        const timeout = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(8000) : undefined;
+        const r = await fetch('https://api.erlc.gg/v2/server?Players=false&Queue=false', { headers: { 'server-key': erlcKey }, signal: timeout });
+        erlcText = r.ok ? 'reachable' : `HTTP ${r.status}`;
+      }
+    } catch { erlcText = 'unreachable'; }
+    let bannerText = 'unknown';
+    try {
+      const bannerChId = process.env.DISCORD_BANNER_CHANNEL_ID || '1459609025254527205';
+      const bch = await interaction.guild.channels.fetch(bannerChId).catch(() => null);
+      if (bch?.isTextBased?.()) {
+        const bmsgs = await bch.messages.fetch({ limit: 10 }).catch(() => null);
+        const withImg = bmsgs ? [...bmsgs.values()].filter(m => m.attachments?.size > 0).length : 0;
+        bannerText = `reachable (${withImg}/10 recent uploads)`;
+      } else bannerText = 'channel unreachable';
+    } catch { bannerText = 'check failed'; }
+    let heartbeatText = 'unknown';
+    try {
+      const bc = await mongoose.connection.db.collection('botcontrols').findOne({ guildId: interaction.guild.id }, { projection: { botHeartbeatAt: 1, botStartedAt: 1 } }).catch(() => null);
+      if (bc?.botHeartbeatAt) {
+        const ageS = Math.max(0, Math.round((Date.now() - new Date(bc.botHeartbeatAt).getTime()) / 1000));
+        heartbeatText = `${ageS}s ago${bc.botStartedAt ? ` · up <t:${Math.floor(new Date(bc.botStartedAt).getTime() / 1000)}:R>` : ''}`;
+      } else heartbeatText = 'no heartbeat recorded';
+    } catch { heartbeatText = 'check failed'; }
+
     // --- 2. COMMAND PARSING & STATIC ANALYSIS ---
     try {
       const commandsPath = path.join(__dirname, '../commands');
@@ -199,7 +233,9 @@ module.exports = {
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `**Live Infrastructure Metrics**\n` +
         `${wsIcon} **Discord Gateway:** \`${wsPing}ms\`\n` +
-        `${dbStatusIcon} **Database Connection:** \`${dbPing}\``
+        `${dbStatusIcon} **Database Connection:** \`${dbPing}\`\n` +
+        `<a:checkmark:1482036290022015014> **Bot Version:** \`${botCommit}\` · **Uptime:** \`${upText}\` · **Memory:** \`${memText}\` · **Node:** \`v${process.version.replace(/^v/, '')}\`\n` +
+        `<:arrow_right:1515840416107466853> **ER:LC API:** \`${erlcText}\` · **Banner Channel:** \`${bannerText}\` · **Heartbeat:** \`${heartbeatText}\``
       ));
 
       container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));

@@ -112,10 +112,13 @@ async function setRaidModeDb(guildId, active, by, reason) {
 // Liveness heartbeat for the dashboard status page: stamps botHeartbeatAt
 // on the shared BotControl doc. Deliberately does NOT touch updatedAt (so
 // Bot Control edits keep their own audit timing). Never throws.
-async function touchBotHeartbeat(guildId) {
+async function touchBotHeartbeat(guildId, extras) {
   if (!guildId || mongoose.connection.readyState !== 1) return;
   try {
-    await BotControl.updateOne({ guildId }, { $set: { botHeartbeatAt: new Date() } }, { upsert: true });
+    const $set = { botHeartbeatAt: new Date() };
+    if (extras?.botVersion) $set.botVersion = String(extras.botVersion).slice(0, 64);
+    if (extras?.botStartedAt) $set.botStartedAt = extras.botStartedAt;
+    await BotControl.updateOne({ guildId }, { $set }, { upsert: true });
   } catch (err) {
     console.error('[BotControl] heartbeat failed:', err.message);
   }

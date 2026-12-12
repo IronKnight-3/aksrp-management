@@ -61,6 +61,7 @@ setInterval(async () => {
     const guild = await client.guilds.fetch(process.env.GUILD_ID).catch(() => null);
     if (!guild) return;
     await loa.sweepExpiredLOAs(client, guild);
+    await loa.remindEndingSoonLOAs(client, guild);
   } catch (e) {
     console.error('LOA expiry sweep fault:', e);
   }

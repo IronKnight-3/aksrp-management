@@ -31,7 +31,11 @@ const schema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now },
   // Stamped by utils/botControl.touchBotHeartbeat every 60s while the bot
   // runs; the dashboard status page reads it to show real bot liveness.
-  botHeartbeatAt: { type: Date, default: null }
+  botHeartbeatAt: { type: Date, default: null },
+  // Deploy identity stamped at startup (core/ready.js) for the dashboard
+  // Bot Control tab: which commit is running + when this process booted.
+  botVersion: { type: String, default: null },
+  botStartedAt: { type: Date, default: null }
 });
 
 module.exports = mongoose.model('BotControl', schema);

@@ -858,7 +858,26 @@ async function createOrReplacePanel(client, guild, logger, statusOverride = unde
   if (!sent) throw new Error('Failed to send the live panel.');
   await savePanelRecord(guild.id, sent.channel.id, sent.id, { statusOverride: resolvedStatusOverride });
   logger.info(`Created session panel in ${sent.channel.id}.`);
+  cleanupOrphanPanels(channel, sent.id, logger).catch(() => {});
   return sent;
+}
+
+// Panels from previous deployments/hosts aren't in the panel record, so
+// nothing ever edits or deletes them — they linger banner-less duplicates.
+// On each fresh panel creation, delete other bot-authored messages in the
+// sessions channel that look like the live panel (stat buttons + title).
+async function cleanupOrphanPanels(channel, keepMessageId, logger) {
+  const msgs = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+  if (!msgs) return;
+  for (const m of msgs.values()) {
+    if (m.id === keepMessageId) continue;
+    if (m.author?.id !== channel.client.user.id) continue;
+    const raw = JSON.stringify(m.components || []);
+    if (raw.includes('session:players') && raw.includes('Live Server Status')) {
+      await m.delete().catch(() => null);
+      logger?.info?.(`[sessionManagement] Deleted orphaned session panel ${m.id}.`);
+    }
+  }
 }
 
 async function refreshOrCreatePanel(client, guild, logger, statusOverride = undefined) {

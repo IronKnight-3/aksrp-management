@@ -23,7 +23,10 @@ const loaSchema = new mongoose.Schema({
   // The approval-request message in the LOA channel, so the Approve/Deny
   // buttons can be disabled/edited once a decision is made.
   requestChannelId: { type: String, default: null },
-  requestMessageId: { type: String, default: null }
+  requestMessageId: { type: String, default: null },
+
+  // Stamped by utils/loa.remindEndingSoonLOAs once the ending-soon DM fires.
+  reminderSentAt: { type: Date, default: null }
 });
 
 // Fast "is this person currently on an approved LOA" lookup.

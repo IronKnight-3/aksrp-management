@@ -11,7 +11,9 @@ client.once('clientReady', async () => {
   const { touchBotHeartbeat } = require('../utils/botControl');
   const hbGuildId = process.env.GUILD_ID;
   if (hbGuildId) {
-    touchBotHeartbeat(hbGuildId);
+    let botVersion = 'unknown';
+    try { botVersion = require('child_process').execSync('git rev-parse --short=7 HEAD', { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 5000 }).trim() || 'unknown'; } catch {}
+    touchBotHeartbeat(hbGuildId, { botVersion, botStartedAt: new Date() });
     const hbTimer = setInterval(() => touchBotHeartbeat(hbGuildId), 60000);
     hbTimer.unref?.();
   }

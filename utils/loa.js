@@ -410,6 +410,37 @@ async function sweepExpiredLOAs(client, guild) {
   }
 }
 
+// DMs staff whose approved LOA ends within 24h (once per LOA —
+// reminderSentAt guards re-sends on the 10-minute sweep). LOAs auto-end
+// via sweepExpiredLOAs, so there are no overdue returns to chase; this
+// is purely a heads-up the day before quota tracking resumes.
+async function remindEndingSoonLOAs(client, guild) {
+  const now = new Date();
+  const soon = new Date(now.getTime() + 24 * 3600e3);
+  const ending = await LeaveOfAbsence.find({
+    guildId: guild.id, status: 'approved', endsAt: { $gte: now, $lte: soon }, reminderSentAt: null,
+  }).catch(() => []);
+  for (const record of ending || []) {
+    // Covered by a later approved LOA already? Then this ending is moot.
+    const coveredLonger = await LeaveOfAbsence.findOne({
+      guildId: guild.id, discordId: record.discordId, status: 'approved',
+      endsAt: { $gt: record.endsAt }, _id: { $ne: record._id },
+    }).catch(() => null);
+    if (coveredLonger) continue;
+    const user = await client.users.fetch(record.discordId).catch(() => null);
+    if (user) {
+      const endTs = Math.floor(new Date(record.endsAt).getTime() / 1000);
+      const dmContainer = new ContainerBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+          `# ${LOA_EMOJI} LOA ending soon\nYour Leave of Absence ends <t:${endTs}:F> (<t:${endTs}:R>). Quota tracking resumes automatically after it ends — no action needed unless you want to return early.`
+        ));
+      await user.send({ components: [dmContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+    }
+    record.reminderSentAt = new Date();
+    await record.save().catch(() => null);
+  }
+}
+
 module.exports = {
   submitRequest,
   approveRequest,
@@ -421,6 +452,7 @@ module.exports = {
   hasApprovedLOAOverlappingWeek,
   currentLoaFilter,
   sweepExpiredLOAs,
+  remindEndingSoonLOAs,
   formatTimestamp,
   LOA_REQUEST_CHANNEL_ID,
   LOA_REVIEWER_ROLE_ID,
