@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// Personal settings set from the dashboard (⚙ Personal Settings page).
+// Personal settings set from the dashboard (Personal Settings page).
 // The dashboard API writes this same collection (model name must stay
 // 'UserPreference' so both sides land on the 'userpreferences' collection).
 // Currently consumed by commands/afk.js (afkDefault); timezone /

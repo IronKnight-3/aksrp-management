@@ -113,8 +113,8 @@ module.exports = [
       const lines = [`${OK} **Case #${doc.caseNumber}** — ${infractions.numberLabel(doc.type, doc.typeNumber)} issued to <@${doc.userId}>.`];
       if (doc.announcementMessageId) lines.push(`[Infraction message](${infractions.messageUrl(guild.id, doc.announcementChannelId, doc.announcementMessageId)})`);
       if (doc.logMessageId) lines.push(`[Log entry](${infractions.messageUrl(guild.id, doc.logChannelId, doc.logMessageId)})`);
-      for (const extra of followUps) lines.push(`⚙ Automatically issued **Case #${extra.caseNumber}** — ${infractions.numberLabel(extra.type, extra.typeNumber)}${extra.endsAt ? ` (until <t:${infractions.unix(extra.endsAt)}:R>)` : ''}.`);
-      if (warnings.length) lines.push('', ...warnings.map(w => `⚠ ${w}`));
+      for (const extra of followUps) lines.push(`Automatically issued **Case #${extra.caseNumber}** — ${infractions.numberLabel(extra.type, extra.typeNumber)}${extra.endsAt ? ` (until <t:${infractions.unix(extra.endsAt)}:R>)` : ''}.`);
+      if (warnings.length) lines.push('', ...warnings.map(w => `<:hazard:1516053028258451456> ${w}`));
       return finish(interaction, lines.join('\n'));
     }
   },

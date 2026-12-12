@@ -15,12 +15,12 @@ let presenceRotationIndex = 0;
 
 function buildPresenceOptions(guild) {
   return [
-    { text: `🛡️ Monitoring ${guild.name}`, type: ActivityType.Watching },
-    { text: `👥 ${guild.memberCount.toLocaleString()} Members`, type: ActivityType.Watching },
-    { text: `✅ All Systems Operational`, type: ActivityType.Playing },
-    { text: `🚔 ER:LC Support Systems`, type: ActivityType.Watching },
-    { text: `🎫 Ticket System Active`, type: ActivityType.Watching },
-    { text: `📋 Shifts & LOA Tracking`, type: ActivityType.Watching }
+    { text: `Monitoring ${guild.name}`, type: ActivityType.Watching },
+    { text: `${guild.memberCount.toLocaleString()} Members`, type: ActivityType.Watching },
+    { text: `All Systems Operational`, type: ActivityType.Playing },
+    { text: `ER:LC Support Systems`, type: ActivityType.Watching },
+    { text: `Ticket System Active`, type: ActivityType.Watching },
+    { text: `Shifts & LOA Tracking`, type: ActivityType.Watching }
   ];
 }
 

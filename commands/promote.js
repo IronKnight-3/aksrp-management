@@ -144,7 +144,7 @@ module.exports = {
 
     // SYNC ROBLOX RANK
     const syncResult = await syncRank(targetMember.id, newRank.id, 'promote');
-    const syncNote = syncResult.ok ? '' : `\n-# ⚠️ Roblox Group Sync failed: ${syncResult.error}`;
+    const syncNote = syncResult.ok ? '' : `\n-# <:hazard:1516053028258451456> Roblox Group Sync failed: ${syncResult.error}`;
 
     const confirmContainer = new ContainerBuilder()
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(

@@ -16,7 +16,7 @@ module.exports = {
 
     const container = new ContainerBuilder()
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-        `# 🌐 AKSRP Web Dashboard\n` +
+        `# AKSRP Web Dashboard\n` +
         `Staff tools, shifts, tickets, infractions, appeals and more — sign in with Discord to continue.`
       ))
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
@@ -28,8 +28,7 @@ module.exports = {
           .setButtonAccessory(
             new ButtonBuilder()
               .setLabel('Open Dashboard')
-              .setEmoji('🌐')
-              .setStyle(ButtonStyle.Link)
+                            .setStyle(ButtonStyle.Link)
               .setURL(url)
           )
       )

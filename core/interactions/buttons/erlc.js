@@ -50,7 +50,7 @@ module.exports = [
             `**Player:** ${result.doc.robloxUsername}\n` +
             `**${isApprove ? 'Approved' : 'Denied'} By:** ${interaction.user.toString()}` +
             (isApprove ? '\nThe player has been banned in-game and notified where possible.' : '') +
-            (result.recordWarning ? `\n\n⚠️ ${result.recordWarning}` : '')
+            (result.recordWarning ? `\n\n<:hazard:1516053028258451456> ${result.recordWarning}` : '')
           )
         );
 

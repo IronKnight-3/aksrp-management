@@ -67,7 +67,7 @@ module.exports = {
           `> **Channel:** <#${channel.id}>\n` +
           `> **Read-out:** New CAD calls are read aloud automatically.\n` +
           `> **Listening:** ${listeningLine}\n` +
-          (deafened ? '> ⚠️ **The bot is deafened in Discord right now** — Discord sends no voice audio while deafened, so spoken ten-codes will NOT be heard even though listening is on. Right-click the bot in the voice channel and turn **Deafen** off.\n\n' : '\n') +
+          (deafened ? '> <:hazard:1516053028258451456> **The bot is deafened in Discord right now** — Discord sends no voice audio while deafened, so spoken ten-codes will NOT be heard even though listening is on. Right-click the bot in the voice channel and turn **Deafen** off.\n\n' : '\n') +
           `-# Use \`/vcdispatch leave\` to stop.`,
           [
             pill('vcdispatch_channel', `# ${channel.name}`.slice(0, 80)),
@@ -105,7 +105,7 @@ module.exports = {
       components: [panel(
         '## Voice Dispatch — Active',
         `> **Channel:** <#${session.channelId}>\n` +
-        `> **Voice-to-text:** ${listening ? `on (${vc.transcriberName()})` : 'off (needs `opusscript` + `GROK_API_KEY` or `@huggingface/transformers`)'}${deafenedNow ? '\n> ⚠️ **The bot is deafened in Discord** — no voice audio reaches it while deafened, so ten-codes will not be heard. Right-click the bot in the voice channel and turn **Deafen** off.' : ''}\n\n` +
+        `> **Voice-to-text:** ${listening ? `on (${vc.transcriberName()})` : 'off (needs `opusscript` + `GROK_API_KEY` or `@huggingface/transformers`)'}${deafenedNow ? '\n> <:hazard:1516053028258451456> **The bot is deafened in Discord** — no voice audio reaches it while deafened, so ten-codes will not be heard. Right-click the bot in the voice channel and turn **Deafen** off.' : ''}\n\n` +
         `-# Use \`/vcdispatch leave\` to stop.`,
         [
           pill('vcdispatch_channel', 'In voice channel'),

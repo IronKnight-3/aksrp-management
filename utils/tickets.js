@@ -230,7 +230,7 @@ async function buildPanelContainer(guild) {
     ));
   if (systemDisabled) {
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      '### 🚫 Tickets Disabled\n> The ticket system is currently **disabled**. Please check back later.'
+      '### Tickets Disabled\n> The ticket system is currently **disabled**. Please check back later.'
     ));
   } else if (disabledTypes.length) {
     const labels = disabledTypes.map(k => TICKET_TYPES[k]?.label || k).join(', ');

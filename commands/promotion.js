@@ -31,7 +31,7 @@ function formatHistoryLine(guild, record, botUserId) {
   return (
     `${DOT} <t:${Math.floor(record.timestamp.getTime() / 1000)}:D> — **${record.oldRankName || 'None'}** → **${record.newRankName}**${overrideNote}\n` +
     `-# by ${promoterLabel} · ${record.reason || 'No reason given'}\n` +
-    `-# 🔗 ${announcementLink(guild, record)}`
+    `-# ${announcementLink(guild, record)}`
   );
 }
 

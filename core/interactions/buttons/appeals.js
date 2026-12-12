@@ -47,10 +47,10 @@ module.exports = [
             .setCustomId(`report_punish_${appealId}`)
             .setPlaceholder('Choose the Discord punishment to apply…')
             .addOptions([
-              new StringSelectMenuOptionBuilder().setLabel('Warn').setValue('warn').setDescription('Formal warning — DMed + logged to mod history').setEmoji('⚠️'),
-              new StringSelectMenuOptionBuilder().setLabel('Timeout').setValue('timeout').setDescription('Mute the reported user (duration next step)').setEmoji('⏱️'),
-              new StringSelectMenuOptionBuilder().setLabel('Kick').setValue('kick').setDescription('Remove them from the server').setEmoji('👢'),
-              new StringSelectMenuOptionBuilder().setLabel('Ban').setValue('ban').setDescription('Ban them from the server (they can appeal)').setEmoji('🔨'),
+              new StringSelectMenuOptionBuilder().setLabel('Warn').setValue('warn').setDescription('Formal warning — DMed + logged to mod history').setEmoji('<:hazard:1516053028258451456>'),
+              new StringSelectMenuOptionBuilder().setLabel('Timeout').setValue('timeout').setDescription('Mute the reported user (duration next step)'),
+              new StringSelectMenuOptionBuilder().setLabel('Kick').setValue('kick').setDescription('Remove them from the server'),
+              new StringSelectMenuOptionBuilder().setLabel('Ban').setValue('ban').setDescription('Ban them from the server (they can appeal)'),
             ])
         );
         return interaction.reply({

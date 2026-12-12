@@ -440,7 +440,7 @@ function buildLogContainer(doc, { announcementUrl = null } = {}) {
   if (doc.triggeredByCase) lines.push(`Triggered by: Case #${doc.triggeredByCase}`);
   if (STRIP_TYPES.includes(doc.type)) {
     if (doc.inGameStatus) lines.push(`In-game: ${IN_GAME_TEXT[doc.inGameStatus] || doc.inGameStatus}`);
-    if (doc.skippedRoleIds?.length) lines.push(`⚠ Couldn't remove: ${doc.skippedRoleIds.map(id => `<@&${id}>`).join(' ')} (move the bot's role higher)`);
+    if (doc.skippedRoleIds?.length) lines.push(`<:hazard:1516053028258451456> Couldn't remove: ${doc.skippedRoleIds.map(id => `<@&${id}>`).join(' ')} (move the bot's role higher)`);
   }
   if (doc.dmDelivered === false) lines.push('DM: could not be delivered (their DMs are closed)');
   if (doc.status === 'voided') lines.push(`Voided by <@${doc.endedById}>${doc.endReason ? `: ${doc.endReason}` : ''}`);
