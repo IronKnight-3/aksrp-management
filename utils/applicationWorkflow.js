@@ -118,7 +118,16 @@ async function refreshApplicationPanel(guild) {
     if (!channel?.isTextBased()) return false;
     const panel = await findApplicationPanelMessage(channel).catch(() => null);
     if (!panel) {
-      console.error('[Applications] panel refresh: panel message not found in channel (scanned up to 500 messages). Post a fresh panel with -applicationpanel.');
+      // Panel was deleted (or buried >500 messages deep): repost fresh
+      // instead of leaving applications impossible to start. The new
+      // panel lands at the bottom of the channel, so later scans find
+      // it immediately and this can't duplicate repeatedly.
+      const posted = await channel.send({ components: [await buildPanel(control, guild)], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+      if (posted) {
+        console.warn('[Applications] panel message was missing — reposted a fresh application panel.');
+        return true;
+      }
+      console.error('[Applications] panel refresh: panel missing and repost failed. Post a fresh panel with -applicationpanel.');
       return false;
     }
     await panel.edit({ components: [await buildPanel(control, guild)], flags: MessageFlags.IsComponentsV2 })

@@ -11,6 +11,7 @@ const path = require('path');
 const mongoose = require('mongoose');
 const { denyMissingRole } = require('../utils/permissions');
 const { resolveBotCommit } = require('../utils/botControl');
+const { findMissingSeedBanners } = require('../utils/bannerUrls');
 
 function stripCommentsAndStrings(code) {
   let out = '';
@@ -120,14 +121,29 @@ module.exports = {
         bannerText = `reachable (${withImg}/10 recent uploads)`;
       } else bannerText = 'channel unreachable';
     } catch { bannerText = 'check failed'; }
+    try {
+      const missingSeeds = await findMissingSeedBanners(interaction.guild).catch(() => []);
+      bannerText += missingSeeds.length ? ` · seeds missing: ${missingSeeds.length}` : ' · all seeds found';
+    } catch {}
     let heartbeatText = 'unknown';
+    let hbAgeS = null;
     try {
       const bc = await mongoose.connection.db.collection('botcontrols').findOne({ guildId: interaction.guild.id }, { projection: { botHeartbeatAt: 1, botStartedAt: 1 } }).catch(() => null);
       if (bc?.botHeartbeatAt) {
-        const ageS = Math.max(0, Math.round((Date.now() - new Date(bc.botHeartbeatAt).getTime()) / 1000));
-        heartbeatText = `${ageS}s ago${bc.botStartedAt ? ` · up <t:${Math.floor(new Date(bc.botStartedAt).getTime() / 1000)}:R>` : ''}`;
+        hbAgeS = Math.max(0, Math.round((Date.now() - new Date(bc.botHeartbeatAt).getTime()) / 1000));
+        heartbeatText = `${hbAgeS}s ago${bc.botStartedAt ? ` · up <t:${Math.floor(new Date(bc.botStartedAt).getTime() / 1000)}:R>` : ''}`;
       } else heartbeatText = 'no heartbeat recorded';
     } catch { heartbeatText = 'check failed'; }
+    let restartsText = 'unknown';
+    try {
+      const since = new Date(Date.now() - 86400000);
+      const n = await mongoose.connection.db.collection('botdeploys').countDocuments({ guildId: interaction.guild.id, startedAt: { $gte: since } }).catch(() => null);
+      if (n !== null) restartsText = `${n} in last 24h`;
+    } catch {}
+    const ICO = { ok: '<a:checkmark:1482036290022015014>', warn: '<:hazard:1516053028258451456>', bad: '<a:xmark:1482372774684000306>' };
+    const erlcIcon = erlcText === 'reachable' ? ICO.ok : (erlcText === 'no key configured' ? ICO.warn : ICO.bad);
+    const bannerIcon = !bannerText.startsWith('reachable') ? ICO.bad : (bannerText.includes('seeds missing') || bannerText.startsWith('reachable (0/') ? ICO.warn : ICO.ok);
+    const hbIcon = hbAgeS === null ? ICO.bad : (hbAgeS <= 180 ? ICO.ok : (hbAgeS <= 600 ? ICO.warn : ICO.bad));
 
     // --- 2. COMMAND PARSING & STATIC ANALYSIS ---
     try {
@@ -231,11 +247,20 @@ module.exports = {
       container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
 
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-        `**Live Infrastructure Metrics**\n` +
+        `**Live Infrastructure**\n` +
         `${wsIcon} **Discord Gateway:** ${wsPing}ms\n` +
-        `${dbStatusIcon} **Database Connection:** ${dbPing}\n` +
-        `<a:checkmark:1482036290022015014> **Bot Version:** ${botCommit} · **Uptime:** ${upText} · **Memory:** ${memText} · **Node:** v${process.version.replace(/^v/, '')}\n` +
-        `<:arrow_right:1515840416107466853> **ER:LC API:** ${erlcText} · **Banner Channel:** ${bannerText} · **Heartbeat:** ${heartbeatText}`
+        `${dbStatusIcon} **Database:** ${dbPing}\n` +
+        `${erlcIcon} **ER:LC API:** ${erlcText}\n` +
+        `${bannerIcon} **Banner Channel:** ${bannerText}\n` +
+        `${hbIcon} **Heartbeat:** ${heartbeatText}`
+      ));
+
+      container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        `**Runtime & Deploy**\n` +
+        `<a:checkmark:1482036290022015014> **Bot Version:** ${botCommit}\n` +
+        `**Uptime:** ${upText} · **Memory:** ${memText} · **Node:** v${process.version.replace(/^v/, '')} · **Restarts:** ${restartsText}`
       ));
 
       container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));

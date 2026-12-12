@@ -12,10 +12,48 @@ client.once('clientReady', async () => {
   const hbGuildId = process.env.GUILD_ID;
   if (hbGuildId) {
     const botVersion = resolveBotCommit();
-    touchBotHeartbeat(hbGuildId, { botVersion, botStartedAt: new Date() });
+    const startedAt = new Date();
+    (async () => {
+      try {
+        const BotControlModel = require('../models/BotControl');
+        const prev = await BotControlModel.findOne({ guildId: hbGuildId }).select('botVersion').lean().catch(() => null);
+        await touchBotHeartbeat(hbGuildId, { botVersion, botStartedAt: startedAt });
+        try { await require('../models/BotDeploy').create({ guildId: hbGuildId, commit: botVersion, startedAt }); } catch {}
+        // One-time deploy confirmation DM to the server owner when the
+        // commit actually changed — no need to watch the host console
+        // after every push. Delayed so startup panels are up first.
+        if (prev?.botVersion && prev.botVersion !== botVersion) {
+          setTimeout(async () => {
+            try {
+              const guild = await client.guilds.fetch(hbGuildId).catch(() => null);
+              const owner = guild ? await client.users.fetch(guild.ownerId).catch(() => null) : null;
+              if (owner && guild) {
+                const { findMissingSeedBanners } = require('../utils/bannerUrls');
+                const missing = await findMissingSeedBanners(guild).catch(() => []);
+                const lines = [
+                  '# Bot deployed',
+                  `Commit \`${botVersion}\` is live (previously \`${prev.botVersion}\`). Startup complete — heartbeat OK.`,
+                ];
+                if (missing?.length) lines.push(`**Banner warning:** ${missing.length} seed banner(s) not found in the banner channel (${missing.join(', ')}) — galleries using them may disappear.`);
+                await owner.send({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+              }
+            } catch {}
+          }, 15000).unref?.();
+        }
+      } catch {}
+    })();
     const hbTimer = setInterval(() => touchBotHeartbeat(hbGuildId), 60000);
     hbTimer.unref?.();
   }
+
+  // Boot-time panel healing: repost the applications panel if it was
+  // deleted while the bot was down (the sessions panel already
+  // self-heals on its own tick).
+  try {
+    const { refreshApplicationPanel } = require('../utils/applicationWorkflow');
+    const healGuild = await client.guilds.fetch(process.env.GUILD_ID).catch(() => null);
+    if (healGuild) await refreshApplicationPanel(healGuild).catch(() => null);
+  } catch {}
 
   try {
     const commandData = [];

@@ -84,4 +84,37 @@ async function resolveBannerUrl(url, guild) {
   return fresh;
 }
 
-module.exports = { bannerUsable, resolveBannerUrl, bannerFilename };
+// Every hardcoded seed banner used across the bot (session panel,
+// application cards, infraction refresh). If one of these filenames
+// disappears from the banner channel, resolveBannerUrl can no longer
+// heal that gallery and it silently vanishes — hence the health check.
+const SEED_BANNER_FILENAMES = [
+  'Arkansas-sessions.png', 'Arkansas-application.png', 'Arkansas-results.png',
+  'Arkansas-training.png', 'Arkansas-assistance.png', 'Arkansas-full.png',
+  'Arkansas-startup.png', 'Arkansas-shutdown.png', 'Arkansas-boost.png',
+  'Arkansas-footer.png', 'Arkansas_Banner1.png', 'Arkansas_Banner11.png',
+  'Arkansas_Banner12.png',
+];
+
+// Which seed filenames are NOT present in the banner channel's recent
+// uploads (same 50-message window the healer searches). Returns the
+// full seed list when the channel can't be scanned at all.
+async function findMissingSeedBanners(guild) {
+  if (!guild) return [...SEED_BANNER_FILENAMES];
+  try {
+    const chId = process.env.DISCORD_BANNER_CHANNEL_ID || '1459609025254527205';
+    const channel = await guild.channels.fetch(chId).catch(() => null);
+    if (!channel?.isTextBased()) return [...SEED_BANNER_FILENAMES];
+    const msgs = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    if (!msgs) return [...SEED_BANNER_FILENAMES];
+    const found = new Set();
+    for (const m of msgs.values()) {
+      for (const att of (m.attachments?.values() || [])) if (att?.name) found.add(att.name);
+    }
+    return SEED_BANNER_FILENAMES.filter(f => !found.has(f));
+  } catch {
+    return [...SEED_BANNER_FILENAMES];
+  }
+}
+
+module.exports = { bannerUsable, resolveBannerUrl, bannerFilename, SEED_BANNER_FILENAMES, findMissingSeedBanners };
