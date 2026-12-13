@@ -11,7 +11,6 @@ const {
   TextDisplayBuilder
 } = require('discord.js');
 const ChangelogEntry = require('../models/ChangelogEntry');
-const BotControl = require('../models/BotControl');
 
 // Web changelog → Discord relay. The dashboard API owns the
 // changelogentries collection (Administration → Changelog); this
@@ -21,10 +20,9 @@ const BotControl = require('../models/BotControl');
 // entry is edited afterwards.
 //
 // Exactly-once mechanics:
-//  - A watermark (BotControl.changelogRelayInitializedAt) is stamped
-//    the first poll. Only entries whose publish event
-//    (publishedAt || createdAt) is after it are relayed, so enabling
-//    the relay never floods the channel with existing history.
+//  - Published-but-unposted entries post oldest-first, a few per
+//    poll, so anything published before the relay existed (or while
+//    it was down) still lands in Discord instead of being skipped.
 //  - Each post is atomically claimed (claim id + timestamp) before
 //    sending; a crashed send becomes retryable after the claim goes
 //    stale, and a retry first searches recent channel messages for
@@ -41,10 +39,10 @@ const MAX_POSTS_PER_POLL = 5;
 const MAX_EDITS_PER_POLL = 10;
 
 const TAG_META = {
-  update: { label: 'Update', accent: 0xf43f5e },
-  event: { label: 'Event', accent: 0x0ea5e9 },
-  fix: { label: 'Fix', accent: 0x10b981 },
-  announcement: { label: 'Announcement', accent: 0xf59e0b }
+  update: { label: 'Update' },
+  event: { label: 'Event' },
+  fix: { label: 'Fix' },
+  announcement: { label: 'Announcement' }
 };
 
 let running = false;
@@ -82,25 +80,11 @@ function buildChangelogContainer(entry) {
     );
 
   return new ContainerBuilder()
-    .setAccentColor(tag.accent)
     .addSectionComponents(section)
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(body))
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(footer));
-}
-
-async function ensureRelayWatermark(guildId) {
-  const existing = await BotControl.findOne({ guildId }).select('changelogRelayInitializedAt').lean().catch(() => null);
-  if (existing?.changelogRelayInitializedAt) return new Date(existing.changelogRelayInitializedAt);
-  const now = new Date();
-  await BotControl.updateOne(
-    { guildId, $or: [{ changelogRelayInitializedAt: { $exists: false } }, { changelogRelayInitializedAt: null }] },
-    { $set: { changelogRelayInitializedAt: now } },
-    { upsert: true }
-  ).catch(() => null);
-  const stamped = await BotControl.findOne({ guildId }).select('changelogRelayInitializedAt').lean().catch(() => null);
-  return stamped?.changelogRelayInitializedAt ? new Date(stamped.changelogRelayInitializedAt) : now;
 }
 
 async function resolveChannel(client, guildId, channelId = CHANGELOG_CHANNEL_ID) {
@@ -158,7 +142,7 @@ async function syncEditedEntries(client, channel, guildId) {
   }
 }
 
-async function postNewEntries(channel, watermark) {
+async function postNewEntries(channel) {
   const now = new Date();
   const staleBefore = new Date(now.getTime() - CLAIM_STALE_MS);
   const candidates = await ChangelogEntry
@@ -168,7 +152,6 @@ async function postNewEntries(channel, watermark) {
     .lean()
     .catch(() => []);
   const ready = (candidates || [])
-    .filter((entry) => eventTime(entry) > watermark.getTime())
     .filter((entry) => retryDue(entry, now.getTime()))
     .filter((entry) => !entry.discordRelayClaimedAt || new Date(entry.discordRelayClaimedAt).getTime() < staleBefore.getTime())
     .sort((a, b) => eventTime(a) - eventTime(b))
@@ -254,7 +237,6 @@ async function relayChangelogEntries(client) {
   if (!guildId) return;
   running = true;
   try {
-    const watermark = await ensureRelayWatermark(guildId);
     const channel = await resolveChannel(client, guildId).catch(() => null);
     if (!channel) {
       if (Date.now() - lastChannelErrorLogAt > 10 * 60 * 1000) {
@@ -264,7 +246,7 @@ async function relayChangelogEntries(client) {
       return;
     }
     await syncEditedEntries(client, channel, guildId);
-    await postNewEntries(channel, watermark);
+    await postNewEntries(channel);
   } catch (err) {
     console.error('[ChangelogRelay] Poll failed:', err.message);
   } finally {
@@ -276,6 +258,5 @@ module.exports = {
   CHANGELOG_CHANNEL_ID,
   CHANGELOG_URL,
   buildChangelogContainer,
-  ensureRelayWatermark,
   relayChangelogEntries
 };
