@@ -35,7 +35,11 @@ const erlc = require('./erlc');
 //     loudly if the channel can't be fetched.
 
 const DEFAULT_WATCHDOG_CHANNEL_ID = '1579531681126424676';
-const POLL_MS = 60000;
+// Poll cadence: kill logs + avatar/name scans every 20s (the avatar scan
+// itself is TTL-cached per player, so the extra ticks mostly just catch
+// new kills sooner). GUARD: tickRunning prevents overlap pile-ups if a
+// slow ER:LC/Groq call outlasts the interval.
+const POLL_MS = 20000;
 const SEEN_CAP = 5000;
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
@@ -204,8 +208,8 @@ async function robloxHeadshotUrl(userId) {
 // (GROQ_VISION_MODEL; disable with WATCHDOG_AVATAR_VISION=off). Flags
 // create a normal WatchdogAlert (alertType "Inappropriate Avatar") for
 // staff review — nothing is punished automatically. Per-player scans
-// are cached 10 min and an avatar alert dedupes for 7 days per player.
-const AVATAR_SCAN_TTL_MS = 600000;
+// are cached 5 min and an avatar alert dedupes for 7 days per player.
+const AVATAR_SCAN_TTL_MS = 300000;
 const AVATAR_ALERT_DEDUPE_MS = 7 * 86400000;
 const _avatarScanAt = new Map(); // `${guildId}:${robloxId}` -> last scan ts
 const _fullBodyCache = new Map();
@@ -371,20 +375,24 @@ function avatarBlocklistTerms() {
   return env.length ? env : DEFAULT_AVATAR_BLOCKLIST;
 }
 
-async function analyzeAvatarWithVision(username, imageUrl) {
+// Shared Groq vision call: send one image + prompt pair, expect a JSON
+// {flagged, reason} reply. Returns the parsed object, or null when vision
+// is unavailable (no key / HTTP error / unparseable). Never throws.
+async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag = 'vision' }) {
   if (!process.env.GROQ_API_KEY || !imageUrl) return null;
   try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         model: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
         temperature: 0.1,
         max_tokens: 300,
         messages: [
-          { role: 'system', content: 'You moderate a Roblox ER:LC roleplay server. You are shown a player\'s full-body Roblox avatar render. Flag it ONLY if it is clearly inappropriate: sexualized or nude-looking body/shirt/pants designs, explicit or offensive text/symbols drawn on the avatar or clothing, gore, hate or extremist symbols, or obscene imagery. Normal game outfits, uniforms, faces, hats, hair, toy/game weapons and accessories are FINE and must not be flagged. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.' },
+          { role: 'system', content: systemPrompt },
           { role: 'user', content: [
-            { type: 'text', text: `Avatar of Roblox user ${username}. Is it clearly inappropriate per the rules?` },
+            { type: 'text', text: userText },
             { type: 'image_url', image_url: { url: imageUrl } }
           ] }
         ]
@@ -392,17 +400,44 @@ async function analyzeAvatarWithVision(username, imageUrl) {
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      logThrottled('avatar-vision-http', `[Watchdog] Avatar vision check HTTP ${res.status}: ${body.slice(0, 200)} (check GROQ_VISION_MODEL)`);
+      logThrottled(`${logTag}-http`, `[Watchdog] ${logTag} HTTP ${res.status}: ${body.slice(0, 200)} (check GROQ_VISION_MODEL)`);
       return null;
     }
     const data = await res.json().catch(() => null);
     const raw = data?.choices?.[0]?.message?.content?.trim() || '';
-    const parsed = extractJsonObject(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
-    return parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
+    return extractJsonObject(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
   } catch (e) {
-    logThrottled('avatar-vision-err', `[Watchdog] Avatar vision check failed: ${e.message}`);
+    logThrottled(`${logTag}-err`, `[Watchdog] ${logTag} failed: ${e.message}`);
     return null;
   }
+}
+
+async function analyzeAvatarWithVision(username, imageUrl) {
+  const parsed = await analyzeImageWithVision({
+    logTag: 'avatar-vision',
+    imageUrl,
+    systemPrompt: 'You moderate a Roblox ER:LC roleplay server. You are shown a player\'s full-body Roblox avatar render. Flag it ONLY if it is clearly inappropriate: sexualized or nude-looking body/shirt/pants designs, explicit or offensive text/symbols drawn on the avatar or clothing, gore, hate or extremist symbols, or obscene imagery. Normal game outfits, uniforms, faces, hats, hair, toy/game weapons and accessories are FINE and must not be flagged. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.',
+    userText: `Avatar of Roblox user ${username}. Is it clearly inappropriate per the rules?`,
+  });
+  return parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
+}
+
+// Vision-checks a player-report evidence screenshot. Returns a short note
+// for staff (or null when vision is off / nothing telling is visible).
+// Never throws; the report flow proceeds regardless.
+async function analyzeReportScreenshot(imageUrl, context = '') {
+  const parsed = await analyzeImageWithVision({
+    logTag: 'report-vision',
+    imageUrl,
+    systemPrompt: 'You moderate a Roblox ER:LC roleplay server and are shown a screenshot submitted as evidence with a player report. Describe briefly what the screenshot shows relevant to rule-breaking: RDM/VDM, exploiting/cheating, an inappropriate avatar or clothing, hateful/abusive chat text, or staff impersonation. Flag it ONLY if the image actually shows such a violation (or clearly supports the report). Normal gameplay, menus, damage-free scenes and blurry/blank images are NOT flagged. If flagged, reply exactly {"flagged": true, "reason": "one short sentence describing the violation visible in the screenshot"}. Otherwise reply {"flagged": false, "reason": "one short sentence describing what the screenshot shows"}.',
+    userText: `Report evidence screenshot${context ? ` for this report: ${context}` : ''}. What rule violation, if any, does it show?`,
+  });
+  if (!parsed) return null;
+  const reason = String(parsed.reason || '').slice(0, 300);
+  if (!reason) return null;
+  return parsed.flagged
+    ? `AI vision: screenshot appears to show a violation — ${reason}`
+    : `AI vision: no clear violation visible (${reason})`;
 }
 
 // ER:LC Players entries: "Username:RobloxId" strings or objects — mirror
@@ -853,7 +888,7 @@ async function processWatchdog(client) {
 }
 
 function startWatchdog(client) {
-  console.log('[Watchdog] AI Detection loop started (polling every 60s, all guilds with an ER:LC key).');
+  console.log(`[Watchdog] AI Detection loop started (polling every ${Math.round(POLL_MS / 1000)}s, all guilds with an ER:LC key).`);
   if (!process.env.GROQ_API_KEY) {
     console.warn('[Watchdog] GROQ_API_KEY is not set on the bot host — AI analysis disabled; heuristic detection (repeat kills) still active. Set GROQ_API_KEY in the bot env to enable AI RDM/VDM analysis.');
   }
@@ -863,4 +898,4 @@ function startWatchdog(client) {
   setInterval(() => { processWatchdog(client).catch(() => null); }, POLL_MS);
 }
 
-module.exports = { startWatchdog };
+module.exports = { startWatchdog, analyzeImageWithVision, analyzeAvatarWithVision, analyzeReportScreenshot };

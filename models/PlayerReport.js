@@ -8,7 +8,9 @@ const schema = new mongoose.Schema({
   reason: { type: String, required: true },
   evidence: { type: String, required: true },
   status: { type: String, default: 'pending' },
-  staffMessageId: { type: String }
+  staffMessageId: { type: String },
+  // AI vision note on the evidence screenshot (bot watchdog vision).
+  visionNote: { type: String }
 });
 
 module.exports = mongoose.model('PlayerReport', schema);

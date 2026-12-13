@@ -1,5 +1,6 @@
 const { MessageFlags, ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
 const PlayerReport = require('../../../models/PlayerReport');
+const watchdogVision = require('../../../utils/watchdog');
 const erlcPunishments = require('../../../utils/erlcPunishments');
 const axios = require('axios'); // Using axios if you have it, otherwise native fetch
 
@@ -49,6 +50,17 @@ module.exports = [
         status: 'pending'
       });
 
+      // Vision-check the evidence screenshot when the submitter linked an
+      // image and Groq vision is configured (GROQ_API_KEY on the host).
+      // Best-effort: any failure just leaves the report without a note.
+      let visionNote = null;
+      const imgMatch = String(evidence || '').match(/https?:\/\/[^\s)]+/);
+      const imgUrl = imgMatch && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(imgMatch[0]) ? imgMatch[0] : null;
+      if (imgUrl && process.env.GROQ_API_KEY) {
+        visionNote = await watchdogVision.analyzeReportScreenshot(imgUrl, `${rule} - ${desc}`.slice(0, 200)).catch(() => null);
+        if (visionNote) { report.visionNote = visionNote; await report.save().catch(() => null); }
+      }
+
       const logChannel = await interaction.guild.channels.fetch(REPORT_LOG_CHANNEL_ID).catch(() => null);
       if (logChannel) {
         const container = new ContainerBuilder()
@@ -64,7 +76,8 @@ module.exports = [
             `- Roblox account: [${reportedUsername}](${robloxProfile}) \n` +
             `- Reported for: **${rule}**\n` +
             `- Description: ${desc}\n` +
-            `- Proof: ||${evidence}|| `
+            `- Proof: ||${evidence}|| ` +
+            (visionNote ? `\n- AI vision check: ${visionNote}` : '')
           ))
           .addActionRowComponents(new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId(`report_approve_${report._id}`).setLabel('Approve report').setStyle(ButtonStyle.Success).setEmoji({ id: '1482036290022015014', name: 'checkmark', animated: true }),
