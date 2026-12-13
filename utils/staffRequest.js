@@ -8,9 +8,10 @@
 //     resets that 5-minute clock.
 //
 // Both paths go through sendStaffRequest, which is where the shared
-// 15-minute cooldown lives — "shared" meaning a manual request and an
+// 20-minute cooldown lives — "shared" meaning a manual request and an
 // automatic one both draw from the same StaffRequest timestamp, not two
-// independent limits.
+// independent limits. The dashboard button enforces the same 20-minute
+// universal cooldown server-side against this same history.
 
 const {
   ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize,
@@ -26,7 +27,7 @@ const { HIGH_RANK_ROLE_ID } = require('./ranks');
 // regardless of which channel /staff-request was run from.
 const STAFF_REQUEST_CHANNEL_ID = '1459609024507940975';
 
-const COOLDOWN_MS = 15 * 60 * 1000;
+const COOLDOWN_MS = 20 * 60 * 1000; // universal: one staff request per 20 min, whoever triggers it
 const SUSTAINED_THRESHOLD_CALLS = 4;
 const SUSTAINED_DURATION_MS = 5 * 60 * 1000;
 const POLL_INTERVAL_MS = 60 * 1000;
