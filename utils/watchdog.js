@@ -3,6 +3,7 @@ const { SectionBuilder, ThumbnailBuilder } = require('@discordjs/builders');
 const mongoose = require('mongoose');
 const WatchdogAlert = require('../models/WatchdogAlert');
 const erlc = require('./erlc');
+const erlcPunishments = require('./erlcPunishments');
 
 // ── Melonly-style watchdog: poll ER:LC KillLogs, flag likely Mass RDM /
 // RDM / VDM patterns with AI, post an alert staff can action from.
@@ -1068,6 +1069,15 @@ async function processGuild(client, guild) {
         if (killerInZone && wdSettings?.savezoneKick !== false) {
           try {
             await erlc.sendCommand(guild.id, `:kick ${szName}`);
+            // Log the auto-kick in the punishment system (record +
+            // universal log embed) like staff-approved kicks - without
+            // re-running the in-game command.
+            await erlcPunishments.createPunishment(client, guild, {
+              type: 'kick', targetRaw: szName,
+              reason: `Watchdog (Savezone Kill): ${reason}`,
+              loggedByUsername: 'Watchdog', loggedById: null,
+              executeInGameAction: false,
+            }).catch((logErr) => console.error('[Watchdog] auto-kick punishment log failed:', logErr.message));
             kickNote = `**Auto-kicked** in-game (\`:kick ${szName}\`) - killer located inside the savezone.`;
             console.log(`[Watchdog] ${guild.name}: auto-kicked ${szName} (${szId}) for savezone kill(s) at ${zoneNames}.`);
           } catch (err) {
