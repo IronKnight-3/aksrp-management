@@ -59,6 +59,14 @@ try {
   setTimeout(runAppealVision, 20000);
   setInterval(runAppealVision, 30000);
 } catch {}
+// Teleport/exploit detection: per-minute position samples — blatant
+// jumps after standing still alert the watchdog channel for review.
+try {
+  const { pollTeleportWatch } = require('../utils/teleportWatch');
+  const runTeleportWatch = () => pollTeleportWatch(client).catch((err) => console.error('[TeleportWatch]', err.message));
+  setTimeout(runTeleportWatch, 45000);
+  setInterval(runTeleportWatch, 60000);
+} catch {}
 // Recertification reminders: daily sweep DMing members whose training
 // recert (last pass + configured days) is due within 14 days/overdue.
 try {

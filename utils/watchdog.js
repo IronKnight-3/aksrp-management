@@ -1021,4 +1021,4 @@ function startWatchdog(client) {
   setTimeout(async () => { await processWatchdog(client).catch(() => null); scheduleNext(); }, 5000);
 }
 
-module.exports = { startWatchdog, analyzeImageWithVision, analyzeAvatarWithVision, analyzeReportScreenshot, analyzeAppealScreenshot, buildEvidencePack, loadWatchdogSettings, resolveWatchdogChannel, DEFAULT_WATCHDOG_SETTINGS };
+module.exports = { startWatchdog, analyzeImageWithVision, analyzeAvatarWithVision, analyzeReportScreenshot, analyzeAppealScreenshot, buildEvidencePack, loadWatchdogSettings, resolveWatchdogChannel, postAvatarAlert, DEFAULT_WATCHDOG_SETTINGS };
