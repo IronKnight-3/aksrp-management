@@ -1,5 +1,5 @@
 // Button handlers: ER:LC.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -22,7 +22,7 @@ module.exports = [
       return CONTINUE;
     }
   },
-  // ERLC BOLO Approve/Deny buttons — gated to a specific approver role
+  // ERLC BOLO Approve/Deny buttons - gated to a specific approver role
   {
     match: (interaction) => interaction.customId.startsWith('erlc_bolo_approve_') || interaction.customId.startsWith('erlc_bolo_deny_'),
     async handle(interaction) {

@@ -4,11 +4,11 @@
 //   - Manual: /staff-request, gated to the High Rank Role (or higher/owner).
 //   - Automatic: index.js polls ER:LC's pending mod-call count every
 //     minute (see checkAutoStaffRequest below) and fires one once that
-//     count has stayed at 4+ for a full 5 minutes straight — a dip below 4
+//     count has stayed at 4+ for a full 5 minutes straight - a dip below 4
 //     resets that 5-minute clock.
 //
 // Both paths go through sendStaffRequest, which is where the shared
-// 20-minute cooldown lives — "shared" meaning a manual request and an
+// 20-minute cooldown lives - "shared" meaning a manual request and an
 // automatic one both draw from the same StaffRequest timestamp, not two
 // independent limits. The dashboard button enforces the same 20-minute
 // universal cooldown server-side against this same history.
@@ -23,7 +23,7 @@ const { buildJoinUrl } = erlc;
 const { SHIFT_ELIGIBLE_ROLE_ID, ON_DUTY_ROLE_ID } = require('./shifts');
 const { HIGH_RANK_ROLE_ID } = require('./ranks');
 
-// Every staff request — manual or automatic — always posts here,
+// Every staff request - manual or automatic - always posts here,
 // regardless of which channel /staff-request was run from.
 const STAFF_REQUEST_CHANNEL_ID = '1459609024507940975';
 
@@ -32,7 +32,7 @@ const SUSTAINED_THRESHOLD_CALLS = 4;
 const SUSTAINED_DURATION_MS = 5 * 60 * 1000;
 const POLL_INTERVAL_MS = 60 * 1000;
 
-// In-memory only (this is a single-server build) — how long the pending
+// In-memory only (this is a single-server build) - how long the pending
 // mod-call count has been continuously >= SUSTAINED_THRESHOLD_CALLS.
 // Resets to null the moment it dips below that.
 const sustainedSince = new Map(); // guildId -> timestamp | null
@@ -70,7 +70,7 @@ function buildStaffRequestContainer({ type, initiatorId, playerCount, staffOnDut
 
 /**
  * Sends a staff request (manual or automatic) if the shared cooldown
- * allows it — always to STAFF_REQUEST_CHANNEL_ID, regardless of where
+ * allows it - always to STAFF_REQUEST_CHANNEL_ID, regardless of where
  * /staff-request was run from.
  *
  * @returns {Promise<{ok: true, message: object, channel: object} | {ok: false, error: string, retryAt?: Date}>}
@@ -93,15 +93,15 @@ async function sendStaffRequest(guild, { type, initiatorId = null }) {
     playerCount = info?.CurrentPlayers ?? 'Unknown';
     joinKey = info?.JoinKey || null;
   } catch (err) {
-    // Not fatal — the ping still matters even if we can't show live stats.
+    // Not fatal - the ping still matters even if we can't show live stats.
     console.error('Failed to fetch ER:LC info for staff request:', err.message);
   }
 
   // "On-duty" here means our own /shift system, not ER:LC's in-game Staff
-  // list — specifically people actively on duty right now (not on break),
+  // list - specifically people actively on duty right now (not on break),
   // same role /shift manage's panel toggles. members.fetch() first so
   // onDutyRole.members reflects everyone, not just whoever's already
-  // cached — same pattern /shift leaderboard uses.
+  // cached - same pattern /shift leaderboard uses.
   await guild.members.fetch().catch(() => null);
   const onDutyRole = guild.roles.cache.get(ON_DUTY_ROLE_ID);
   const staffOnDuty = onDutyRole ? onDutyRole.members.size : 0;
@@ -136,7 +136,7 @@ async function sendStaffRequest(guild, { type, initiatorId = null }) {
  * been continuously at/above SUSTAINED_THRESHOLD_CALLS; once that's held
  * for SUSTAINED_DURATION_MS, attempts an automatic staff request. The
  * shared cooldown inside sendStaffRequest is what actually throttles
- * repeat fires while the backlog stays high — this function doesn't need
+ * repeat fires while the backlog stays high - this function doesn't need
  * its own separate "already fired recently" tracking beyond that.
  */
 async function checkAutoStaffRequest(guild) {

@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 // One document per (guild, week) once that week's quota reminder batch has
-// gone out — existence-checked before sending so a restart or multiple
+// gone out - existence-checked before sending so a restart or multiple
 // sweep ticks the same week never double-DMs everyone.
 const shiftReminderLogSchema = new mongoose.Schema({
   guildId: { type: String, required: true },

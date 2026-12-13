@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// One document per (guild, day) once that day's automatic backup has run —
+// One document per (guild, day) once that day's automatic backup has run -
 // existence-checked before writing so multiple sweep ticks in the same day
 // (or a bot restart) never produce duplicate backups.
 const autoBackupLogSchema = new mongoose.Schema({

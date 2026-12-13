@@ -8,13 +8,13 @@ const watchdog = require('./watchdog');
 // (MapSample points written by the API sampler: {n, x, z, t}).
 // A player who was standing/slow in the previous interval and then
 // appears a long way away in the next one is flagged as a suspected
-// teleport for staff review — blatant jumps only, since a minute of
+// teleport for staff review - blatant jumps only, since a minute of
 // legit driving covers real distance. Tunable via env:
 //   TELEPORT_MIN_JUMP (default 1500 units)
-//   TELEPORT_PREV_MAX  (default 250 units — previous-interval movement ceiling)
+//   TELEPORT_PREV_MAX  (default 250 units - previous-interval movement ceiling)
 // Alerts dedupe 1h per player and escalate Warn → Kick → Ban over 7 days
 // like other watchdog alerts. Nothing is punished automatically.
-// Staff-role holders (incl. trainers) are IMMUNE — they :tp to users.
+// Staff-role holders (incl. trainers) are IMMUNE - they :tp to users.
 const MapSample = mongoose.models.MapSample
   || mongoose.model('MapSample', new mongoose.Schema({}, { strict: false }));
 
@@ -35,8 +35,8 @@ async function resolveUsernameId(username) {
 
 // Staff legitimately :tp to users in-game, so anyone holding a staff
 // role (ER:LC staff/senior tiers, moderation/high-mod tiers, or the
-// trainer role) — or linked via Verification to such a Discord
-// account — is immune from teleport flags.
+// trainer role) - or linked via Verification to such a Discord
+// account - is immune from teleport flags.
 async function immuneStaffRoleIds(guild) {
   const ids = new Set();
   try {
@@ -99,7 +99,7 @@ async function checkGuild(client, guild) {
   if (!samples || samples.length < 2) return;
   const [cur, prev, prev2] = samples;
   const gapMs = new Date(cur.at).getTime() - new Date(prev.at).getTime();
-  if (!gapMs || gapMs > 3 * 60 * 1000) return; // stale samples — not a sweepable window
+  if (!gapMs || gapMs > 3 * 60 * 1000) return; // stale samples - not a sweepable window
   const curMap = pointMap(cur);
   const prevMap = pointMap(prev);
   const prev2Map = prev2 ? pointMap(prev2) : null;
@@ -115,7 +115,7 @@ async function checkGuild(client, guild) {
       const p2 = prev2Map.get(nameKey);
       if (p2) prevDist = dist(p2, pp);
     }
-    if (prevDist !== null && prevDist > PREV_MAX) continue; // was already moving fast — plausibly driving
+    if (prevDist !== null && prevDist > PREV_MAX) continue; // was already moving fast - plausibly driving
     candidates.push({ name: p.n, from: pp, to: p, jump: Math.round(jump), prevDist: prevDist !== null ? Math.round(prevDist) : null });
   }
   if (!candidates.length) return;
@@ -139,7 +139,7 @@ async function checkGuild(client, guild) {
     }).catch(() => 0);
     const suggestedPunishment = repeatWindowCount >= 2 ? 'Ban' : repeatWindowCount === 1 ? 'Kick' : 'Warn';
     const gapMin = Math.max(1, Math.round(gapMs / 60000));
-    const reason = `Moved ${c.jump} units in ~${gapMin} min${c.prevDist !== null ? ` after moving only ${c.prevDist} units the previous interval` : ''} (from x ${Math.round(c.from.x)}, z ${Math.round(c.from.z)} to x ${Math.round(c.to.x)}, z ${Math.round(c.to.z)}). Possible teleport/exploit — review the movement trail before acting.`;
+    const reason = `Moved ${c.jump} units in ~${gapMin} min${c.prevDist !== null ? ` after moving only ${c.prevDist} units the previous interval` : ''} (from x ${Math.round(c.from.x)}, z ${Math.round(c.from.z)} to x ${Math.round(c.to.x)}, z ${Math.round(c.to.z)}). Possible teleport/exploit - review the movement trail before acting.`;
     let alert;
     try {
       alert = await WatchdogAlert.create({
@@ -158,7 +158,7 @@ async function checkGuild(client, guild) {
       continue;
     }
     posted++;
-    console.log(`[TeleportWatch] ${guild.name}: suspected-teleport alert for ${c.name} (${targetId}) — ${c.jump}u jump.`);
+    console.log(`[TeleportWatch] ${guild.name}: suspected-teleport alert for ${c.name} (${targetId}) - ${c.jump}u jump.`);
     await watchdog.postAvatarAlert(client, guild, alert, { title: 'Suspected Teleport', fullBodyUrl: null, flaggedAssets: [], repeatWindowCount, suggestedPunishment }).catch((err) => {
       console.error(`[TeleportWatch] ${guild.name}: alert post failed:`, err.message);
     });

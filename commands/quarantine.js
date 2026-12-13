@@ -37,7 +37,7 @@ module.exports = {
   async execute(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    // Per-guild configurable (see /config) — replaces the old hardcoded
+    // Per-guild configurable (see /config) - replaces the old hardcoded
     // ALLOWED_ROLES list. Owner bypass is built into requireConfiguredRole.
     if (!(await requireConfiguredRole(interaction, 'highModRoles'))) return;
 

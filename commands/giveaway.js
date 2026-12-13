@@ -7,7 +7,7 @@ const mongoose = require('mongoose');
 const Giveaway = require('../models/Giveaway');
 const { denyMissingRole } = require('../utils/permissions');
 
-// ── Banner URLs — swap these to change top/bottom banners globally ──────────
+// ── Banner URLs - swap these to change top/bottom banners globally ──────────
 // NOTE: Discord signed attachment URLs expire (the hardcoded ones below
 // started 404ing, which breaks the banner images). To fix permanently,
 // re-upload the banners anywhere Discord can fetch them and set env
@@ -16,7 +16,7 @@ const { denyMissingRole } = require('../utils/permissions');
 const BANNER_TOP    = process.env.GIVEAWAY_BANNER_TOP_URL || 'https://cdn.discordapp.com/attachments/1459609025254527205/1576643757359763599/Arkansas_Banner.png?ex=6b0dab6c&is=6b0c59ec&hm=042997752f098a84f032013aca4835888cf5641fd878e00e0ab9ef4fed97bc51';
 const BANNER_BOTTOM = process.env.GIVEAWAY_BANNER_BOTTOM_URL || 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c';
 
-/** Builds a live giveaway container from raw data — used by both create and the join handler */
+/** Builds a live giveaway container from raw data - used by both create and the join handler */
 function buildGiveawayContainer({ prize, hostMention, pingContent, entries, winners, unixEnd, giveawayId }) {
   return new ContainerBuilder()
     .addMediaGalleryComponents(
@@ -121,7 +121,7 @@ module.exports = {
 
       if (pingContent) {
         // Send the ping so it actually notifies people, then delete it right
-        // away — the CC line inside the giveaway panel itself is the
+        // away - the CC line inside the giveaway panel itself is the
         // persistent record of who was notified, this message is just the
         // notification trigger and shouldn't stick around in chat.
         const pingMsg = await interaction.channel.send({
@@ -175,7 +175,7 @@ module.exports = {
       }
 
       if (gData.entries.length === 0) {
-        return interaction.editReply({ content: 'No entries in pool — cannot reroll.' });
+        return interaction.editReply({ content: 'No entries in pool - cannot reroll.' });
       }
 
       const rerolled = [...gData.entries]
@@ -186,7 +186,7 @@ module.exports = {
       const channel = await interaction.guild.channels.fetch(gData.channelId).catch(() => null);
       if (channel) {
         await channel.send({
-          components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## <:confetti:1515840427251597332> Reroll!\nNew winner(s): ${rerolled.join(', ')} — congrats on winning **${gData.prize}**!`))],
+          components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## <:confetti:1515840427251597332> Reroll!\nNew winner(s): ${rerolled.join(', ')} - congrats on winning **${gData.prize}**!`))],
           flags: MessageFlags.IsComponentsV2,
         });
       }

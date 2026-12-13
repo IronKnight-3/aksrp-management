@@ -48,7 +48,7 @@ function buildVerificationPanel() {
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        `-# We strongly advise you to verify — not verifying may lead to moderation action being taken.`
+        `-# We strongly advise you to verify - not verifying may lead to moderation action being taken.`
       )
     )
     .addActionRowComponents(
@@ -68,7 +68,7 @@ function buildVerificationPanel() {
     );
 }
 
-// Roblox's own public API (no auth needed) — used to resolve a Roblox ID
+// Roblox's own public API (no auth needed) - used to resolve a Roblox ID
 // into an actual username for the nickname change and for display panels.
 async function fetchRobloxUsername(robloxId) {
   try {
@@ -93,7 +93,7 @@ function buildStatusContainer({ title, body, accentColor }) {
 
 /**
  * The Confirm/Change screen. Nothing is written to the DB, roles, nickname,
- * or the log channel until the user presses Confirm here — this is the gate
+ * or the log channel until the user presses Confirm here - this is the gate
  * in front of finalizeVerification().
  */
 function buildConfirmContainer(robloxId, robloxUsername) {
@@ -106,7 +106,7 @@ function buildConfirmContainer(robloxId, robloxUsername) {
         `We found this Roblox account linked via Dock:\n\n` +
         `**${robloxUsername ? robloxUsername : 'Unknown username'}** (\`${robloxId}\`)\n\n` +
         `If this is correct, press **Confirm** to finish verifying. If it isn't you, press ` +
-        `**Change** to link a different account instead — nothing has been saved yet.`
+        `**Change** to link a different account instead - nothing has been saved yet.`
       )
     )
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
@@ -188,12 +188,12 @@ async function startVerificationSession(interaction) {
 /**
  * Handles a click on the "Verify now" button.
  *
- * Order of checks (cost-saving — Dock is only ever called when we actually
+ * Order of checks (cost-saving - Dock is only ever called when we actually
  * need it):
- *   1. Local DB (`Verification` collection) — if this user already has a
+ *   1. Local DB (`Verification` collection) - if this user already has a
  *      saved record, we skip Dock's API entirely and just show their
  *      current account.
- *   2. Dock's discord-to-roblox lookup — only reached if we have no local
+ *   2. Dock's discord-to-roblox lookup - only reached if we have no local
  *      record. If Dock already has them linked, we do NOT write anything
  *      yet; we show the Confirm/Change screen and wait for the user to
  *      press Confirm.
@@ -204,7 +204,7 @@ async function handleVerifyButton(interaction) {
 
   const existingRecord = await Verification.findOne({ discordId: interaction.user.id }).catch(() => null);
   if (existingRecord) {
-    // Already verified in our DB — no need to spend a Dock API call.
+    // Already verified in our DB - no need to spend a Dock API call.
     return sendCurrentAccountPanel(interaction, existingRecord.robloxId);
   }
 
@@ -219,7 +219,7 @@ async function handleVerifyButton(interaction) {
 }
 
 /**
- * Handles the "Check Status" button — polls the session once (short wait).
+ * Handles the "Check Status" button - polls the session once (short wait).
  * On success this shows the Confirm/Change screen rather than finalizing
  * immediately, so nothing is written until the user explicitly confirms.
  */
@@ -266,7 +266,7 @@ async function handleVerifyCheckStatus(interaction) {
 /**
  * Handles a click on "Confirm" from either the Confirm/Change screen or the
  * Current Linked Account panel. This is the only path that leads into
- * finalizeVerification() — the single place where roles/nickname/DB/log
+ * finalizeVerification() - the single place where roles/nickname/DB/log
  * actually get written.
  *
  * There's nothing left to do after this, so it closes out with a simple
@@ -281,7 +281,7 @@ async function handleVerifyConfirm(interaction) {
     return interaction.editReply({
       components: [buildStatusContainer({
         title: '<a:xmark:1482372774684000306> Verification Failed',
-        body: `Missing Roblox ID on confirm — try clicking **Verify now** again.`,
+        body: `Missing Roblox ID on confirm - try clicking **Verify now** again.`,
         accentColor: 0xED4245
       })],
       flags: MessageFlags.IsComponentsV2
@@ -294,7 +294,7 @@ async function handleVerifyConfirm(interaction) {
     return interaction.editReply({
       components: [buildStatusContainer({
         title: '<:hazard:1516053028258451456> Verification Held',
-        body: `Your verification is on hold for a quick staff review because this Roblox account is also linked to another Discord account we have on record. We've DM'd you — no action needed.`,
+        body: `Your verification is on hold for a quick staff review because this Roblox account is also linked to another Discord account we have on record. We've DM'd you - no action needed.`,
         accentColor: 0xFEE75C
       })],
       flags: MessageFlags.IsComponentsV2
@@ -304,7 +304,7 @@ async function handleVerifyConfirm(interaction) {
   return interaction.editReply({
     components: [buildStatusContainer({
       title: '<a:checkmark:1482036290022015014> Verification Complete',
-      body: `You're all set — your roles are up to date.`,
+      body: `You're all set - your roles are up to date.`,
       accentColor: 0x57F287
     })],
     flags: MessageFlags.IsComponentsV2
@@ -354,11 +354,11 @@ async function finalizeVerification(interaction, robloxId) {
       const holdContainer = new ContainerBuilder()
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent(
-            `### <:hazard:1516053028258451456> Verification HELD — possible alt\n` +
+            `### <:hazard:1516053028258451456> Verification HELD - possible alt\n` +
             `> **Discord User:** ${interaction.user.toString()} (\`${interaction.user.id}\`)\n` +
             `> **Roblox ID:** \`${robloxId}\`${heldUsername ? ` (\`${heldUsername}\`)` : ''}\n` +
             `> **Linked banned account(s):** ${hold.bannedIds.map((x) => `<@${x}>`).join(', ')}\n` +
-            `> **Also linked to this Roblox:** ${hold.siblings.map((x) => `<@${x}>`).join(', ') || '—'}\n` +
+            `> **Also linked to this Roblox:** ${hold.siblings.map((x) => `<@${x}>`).join(', ') || '-'}\n` +
             `> The Verified role was **not** granted. Check the dossier / Verified Members tab, then re-run verification manually if cleared.`
           )
         );
@@ -366,7 +366,7 @@ async function finalizeVerification(interaction, robloxId) {
     }
     await interaction.user.send({
       components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(
-        `Your verification is on hold for a quick staff review because this Roblox account is also linked to another Discord account on our records. A staff member will follow up — no action needed.`))],
+        `Your verification is on hold for a quick staff review because this Roblox account is also linked to another Discord account on our records. A staff member will follow up - no action needed.`))],
       flags: MessageFlags.IsComponentsV2,
     }).catch(() => null);
     return { held: true, siblings: hold.siblings, bannedIds: hold.bannedIds };
@@ -404,7 +404,7 @@ async function finalizeVerification(interaction, robloxId) {
           `> **Discord User:** ${interaction.user.toString()} (\`${interaction.user.id}\`)\n` +
           `> **Roblox ID:** \`${robloxId}\`${robloxUsername ? ` (\`${robloxUsername}\`)` : ''}\n` +
           `> **Roles:** ${roleResults.join(', ')}\n` +
-          `> **Nickname:** ${nicknameResult}${altMatches.length ? `\n> **Possible alt:** this Roblox account is also linked to ${altMatches.map((m) => `<@${m.discordId}>`).join(', ')} — please review.` : ''}`
+          `> **Nickname:** ${nicknameResult}${altMatches.length ? `\n> **Possible alt:** this Roblox account is also linked to ${altMatches.map((m) => `<@${m.discordId}>`).join(', ')} - please review.` : ''}`
         )
       );
     await logChannel.send({ components: [logContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
@@ -419,7 +419,7 @@ async function finalizeVerification(interaction, robloxId) {
  *
  * Confirm is here (not just on the fresh-discovery Confirm/Change screen)
  * because a DB record existing doesn't guarantee the member currently holds
- * the verified role — they may have rejoined, had roles stripped by another
+ * the verified role - they may have rejoined, had roles stripped by another
  * tool, etc. Confirm re-runs finalizeVerification() against the *currently
  * displayed* robloxId, which safely re-applies roles/nickname/log without
  * needing to touch Dock again. It reuses the exact same
@@ -456,7 +456,7 @@ async function sendCurrentAccountPanel(interaction, robloxId) {
 }
 
 /**
- * Handles the "Change Account" button — always starts a fresh hosted
+ * Handles the "Change Account" button - always starts a fresh hosted
  * session so they can properly re-link a different Roblox account. This
  * still flows back through the Confirm/Change screen once Dock reports
  * a result, so a re-link is never written silently either.

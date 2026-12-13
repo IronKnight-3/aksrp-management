@@ -3,7 +3,7 @@
 // idle episode to management in the watchdog channel. Polls ER:LC
 // player positions every 60s; movement is measured on Location
 // X/Z with a small epsilon for jitter. State is in-memory (resets
-// on bot restart — a rejoining staffer simply restarts their timer).
+// on bot restart - a rejoining staffer simply restarts their timer).
 const { ContainerBuilder, MessageFlags, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder } = require('discord.js');
 const Shift = require('../models/Shift');
 const Verification = require('../models/Verification');
@@ -53,7 +53,7 @@ async function flagIdle(client, guild, { discordId, username, idleMins }) {
     `## On-duty staff idle in-game\n-# ${mgmtRoleId ? `CC: <@&${mgmtRoleId}> | ` : ''}<@${discordId}>`,
     `<@${discordId}>${username ? ` (**${username}**)` : ''} has been on duty in-game without moving for **${idleMins} minutes**.`,
     '',
-    'They may be AFK, stuck, or in a stationary scene — worth a quick check-in from management.',
+    'They may be AFK, stuck, or in a stationary scene - worth a quick check-in from management.',
   ];
   const container = new ContainerBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))

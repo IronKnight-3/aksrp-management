@@ -24,8 +24,8 @@ module.exports = [
       const missedLabels = training.TRAINING_CHECKLIST_ITEMS.filter((i) => notMet.includes(i.key)).map((i) => i.label);
       return interaction.update({
         content: missedLabels.length
-          ? `Checklist noted — not met: ${missedLabels.join('; ')}. Press **Continue to scores** below.`
-          : 'Checklist noted — all items met. Press **Continue to scores** below.',
+          ? `Checklist noted - not met: ${missedLabels.join('; ')}. Press **Continue to scores** below.`
+          : 'Checklist noted - all items met. Press **Continue to scores** below.',
         components: interaction.message.components,
         flags: MessageFlags.Ephemeral,
       }).catch(() => null);

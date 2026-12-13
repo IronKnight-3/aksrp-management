@@ -1,5 +1,5 @@
 // Button handlers: leave of absence.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -7,7 +7,7 @@ const { ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInpu
 
 
 module.exports = [
-  // /loa manage panel buttons — ephemeral, only usable by the panel's owner
+  // /loa manage panel buttons - ephemeral, only usable by the panel's owner
   {
     match: (interaction) => interaction.customId.startsWith('loa_manage_'),
     async handle(interaction) {
@@ -30,7 +30,7 @@ module.exports = [
           .setCustomId('reason')
           .setLabel('Reason')
           .setStyle(TextInputStyle.Paragraph)
-          .setPlaceholder('Be specific — vague reasons are auto-rejected.')
+          .setPlaceholder('Be specific - vague reasons are auto-rejected.')
           .setRequired(true);
         modal.addComponents(
           new ActionRowBuilder().addComponents(daysInput),
@@ -56,7 +56,7 @@ module.exports = [
       return CONTINUE;
     }
   },
-  // LOA Approve/Deny buttons — gated to the LOA reviewer role
+  // LOA Approve/Deny buttons - gated to the LOA reviewer role
   {
     match: (interaction) => interaction.customId.startsWith('loa_approve_') || interaction.customId.startsWith('loa_deny_'),
     async handle(interaction) {

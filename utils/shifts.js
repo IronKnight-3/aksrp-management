@@ -10,11 +10,11 @@ const infractions = require('./infractions'); // <-- ADDED
 
 const SHIFT_ELIGIBLE_ROLE_ID = '1459609014865236034';
 // Leaf module (no requires) so cyclic importers like infractions.js can
-// read these at load time — see utils/shiftConstants.js.
+// read these at load time - see utils/shiftConstants.js.
 const { ON_DUTY_ROLE_ID, ON_BREAK_ROLE_ID } = require('./shiftConstants');
 const SHIFT_ADMIN_ROLE_ID = '1482023429719724225';
 const SHIFT_LOG_CHANNEL_ID = '1482052375832297635';
-// Defaults only — core/timers.js overwrites these on the exports object
+// Defaults only - core/timers.js overwrites these on the exports object
 // from ShiftAutoInfractionConfig (dashboard Administration → Quotas), and
 // the panels below read module.exports.* so they follow along.
 const WEEKLY_QUOTA_MS = 2 * 60 * 60 * 1000;
@@ -296,7 +296,7 @@ async function checkForOfflineShiftEnds(guild, onlinePlayers) {
       continue;
     }
 
-    console.log(`[Shift] Auto-ending shift for ${shift.discordId} — not seen in ER:LC for ${OFFLINE_STRIKE_THRESHOLD} consecutive polls.`);
+    console.log(`[Shift] Auto-ending shift for ${shift.discordId} - not seen in ER:LC for ${OFFLINE_STRIKE_THRESHOLD} consecutive polls.`);
     await endShift(guild, { discordId: shift.discordId, autoReason: 'left the ER:LC server' }).catch(err => {
       console.error(`Auto-end shift fault for ${shift.discordId}:`, err);
     });
@@ -349,7 +349,7 @@ async function handleInGameShiftCommand(guild, { loggedByUsername, loggedById, c
   const member = await resolveDiscordMemberFromRoblox(guild, loggedById);
 
   if (!member) {
-    console.log(`[Shift CommandLogs] "${commandText}" from ${loggedByUsername}:${loggedById} ignored — no verified/linked Discord account.`);
+    console.log(`[Shift CommandLogs] "${commandText}" from ${loggedByUsername}:${loggedById} ignored - no verified/linked Discord account.`);
     await sendShiftPm(guild, loggedByUsername, 'Link your Roblox account to Discord before using shift commands.');
     return true;
   }
@@ -422,7 +422,7 @@ async function buildManagePanel(guild, discordId) {
       `> **Status:** ${statusLine}\n` +
       `> **Shift quota:** ${formatDuration(weeklyMs)} / ${formatDuration(module.exports.WEEKLY_QUOTA_MS)} (${pct}%)` +
       (isTrainer ? `\n> **Training quota:** ${Math.min(trainingCount, module.exports.TRAINER_WEEKLY_TRAINING_QUOTA)}/${module.exports.TRAINER_WEEKLY_TRAINING_QUOTA} completed training this week` : '') +
-      (onLOA ? `\n-# Exempt from quota while on LOA — shift actions are disabled.` : '')
+      (onLOA ? `\n-# Exempt from quota while on LOA - shift actions are disabled.` : '')
     ))
     .addActionRowComponents(
       new ActionRowBuilder().addComponents(
@@ -453,7 +453,7 @@ async function buildAdminPanel(guild, targetId, invokerId) {
 
   const container = new ContainerBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `### <:shield1:1515840442023805089> Shift Admin — <@${targetId}>\n` +
+      `### <:shield1:1515840442023805089> Shift Admin - <@${targetId}>\n` +
       `> **Status:** ${statusLine}\n` +
       `> **Shift quota:** ${formatDuration(weeklyMs)} / ${formatDuration(module.exports.WEEKLY_QUOTA_MS)} (${pct}%)` +
       (isTrainer ? `\n> **Training quota:** ${Math.min(trainingCount, module.exports.TRAINER_WEEKLY_TRAINING_QUOTA)}/${module.exports.TRAINER_WEEKLY_TRAINING_QUOTA} completed training this week` : '')
@@ -480,7 +480,7 @@ async function startShiftGrindingWatch(client, guild, shutdownTime) {
       const timeSinceShutdown = Date.now() - shutdownTime;
       if (timeSinceShutdown < GRINDING_DELAY_MS) continue;
 
-      console.log(`[Shift Grinding] Auto-ending shift for ${shift.discordId} — remained on duty 15m after shutdown.`);
+      console.log(`[Shift Grinding] Auto-ending shift for ${shift.discordId} - remained on duty 15m after shutdown.`);
       
       const endResult = await endShift(guild, { 
         discordId: shift.discordId, 

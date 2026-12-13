@@ -45,16 +45,16 @@ module.exports = [
         const row = new ActionRowBuilder().addComponents(
           new StringSelectMenuBuilder()
             .setCustomId(`report_punish_${appealId}`)
-            .setPlaceholder('Choose the Discord punishment to apply…')
+            .setPlaceholder('Choose the Discord punishment to apply...')
             .addOptions([
-              new StringSelectMenuOptionBuilder().setLabel('Warn').setValue('warn').setDescription('Formal warning — DMed + logged to mod history').setEmoji('<:hazard:1516053028258451456>'),
+              new StringSelectMenuOptionBuilder().setLabel('Warn').setValue('warn').setDescription('Formal warning - DMed + logged to mod history').setEmoji('<:hazard:1516053028258451456>'),
               new StringSelectMenuOptionBuilder().setLabel('Timeout').setValue('timeout').setDescription('Mute the reported user (duration next step)'),
               new StringSelectMenuOptionBuilder().setLabel('Kick').setValue('kick').setDescription('Remove them from the server'),
               new StringSelectMenuOptionBuilder().setLabel('Ban').setValue('ban').setDescription('Ban them from the server (they can appeal)'),
             ])
         );
         return interaction.reply({
-          content: 'This is a **user report**, not an appeal. Pick the Discord punishment to apply to the reported user — they are DMed first and it is written to the real punishment logs, same as \`/warn\`, \`/timeout\`, \`/kick\` and \`/ban\`.',
+          content: 'This is a **user report**, not an appeal. Pick the Discord punishment to apply to the reported user - they are DMed first and it is written to the real punishment logs, same as \`/warn\`, \`/timeout\`, \`/kick\` and \`/ban\`.',
           components: [row],
           flags: MessageFlags.Ephemeral,
         }).catch(() => null);

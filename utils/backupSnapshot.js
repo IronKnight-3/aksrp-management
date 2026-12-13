@@ -1,4 +1,4 @@
-// Shared server structural snapshot logic — same shape /backup has always
+// Shared server structural snapshot logic - same shape /backup has always
 // produced, extracted here so both the manual command and the automatic
 // scheduled sweep write identical backup files.
 
@@ -7,7 +7,7 @@ const path = require('path');
 const { ChannelType } = require('discord.js');
 
 const BACKUPS_DIR = path.join(__dirname, '..', 'backups');
-const MAX_AUTO_BACKUPS = 1; // only the most recent auto-backup is kept — each new one deletes the last
+const MAX_AUTO_BACKUPS = 1; // only the most recent auto-backup is kept - each new one deletes the last
 
 function serializeChannel(channel) {
   return {
@@ -114,7 +114,7 @@ async function writeSnapshot(guild, triggeredByLabel, prefix = 'manual-backup') 
 /**
  * Deletes the oldest auto-backups beyond MAX_AUTO_BACKUPS so the backups/
  * folder doesn't grow forever. Only ever touches files with the given
- * prefix — manual backups and other prefixes are left alone.
+ * prefix - manual backups and other prefixes are left alone.
  */
 function pruneOldBackups(prefix = 'auto-backup') {
   if (!fs.existsSync(BACKUPS_DIR)) return;

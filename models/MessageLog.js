@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 // Lightweight message log written by utils/activityTracker.js and browsed
 // from the dashboard's Administration → Discord tab. Text only, no embeds
-// or attachments. NOTE: this records message content — keep access head-
+// or attachments. NOTE: this records message content - keep access head-
 // staff-only (the dashboard endpoint requires the Ownership tier).
 const schema = new mongoose.Schema({
   guildId: { type: String, required: true },

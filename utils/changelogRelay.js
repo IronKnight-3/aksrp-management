@@ -79,7 +79,7 @@ function buildChangelogContainer(entry) {
 
   const container = new ContainerBuilder();
   if (staff) {
-    // Staff entries are internal (no public-page button) — and a
+    // Staff entries are internal (no public-page button) - and a
     // Section REQUIRES an accessory component, so a bare section
     // 400s on send ("Received one or more errors"). Plain text
     // display for the staff header instead.
@@ -126,7 +126,7 @@ async function resolveChannelByName(client, guildId, predicate) {
 }
 
 const isStaffChangelogName = (n) => n.includes('staff') && (n.includes('changelog') || n.includes('change-log') || n.includes('change_log'));
-// The actual channel is named "Staff Announcements" — accept that too
+// The actual channel is named "Staff Announcements" - accept that too
 // (second tier, after the changelog-named match above).
 const isStaffAnnouncementName = (n) => n.includes('staff') && n.includes('announcement');
 const isPublicChangelogName = (n) => n.includes('changelog') && !n.includes('staff');
@@ -159,7 +159,7 @@ async function findRecentRelayMessage(channel, entryId) {
 }
 
 // discord.js DiscordAPIError messages are often uselessly generic
-// ("Received one or more errors") — append the code + first leaf
+// ("Received one or more errors") - append the code + first leaf
 // validation error (e.g. components.0.components: accessory required)
 // so the stamped dashboard error says what actually failed.
 function discordErrorDetail(err) {
@@ -176,7 +176,7 @@ function discordErrorDetail(err) {
     };
     leaf = walk(raw?.errors || raw, '') || '';
   } catch { /* ignore */ }
-  return `${base}${code}${leaf ? ` — ${leaf}` : ''}`.slice(0, 300);
+  return `${base}${code}${leaf ? ` - ${leaf}` : ''}`.slice(0, 300);
 }
 
 function retryDue(entry, now) {
@@ -286,7 +286,7 @@ async function postNewEntries(channel, audience) {
         const existing = await findRecentRelayMessage(channel, claimed._id);
         if (existing) {
           await markRelayed(existing.id, null);
-          console.log(`[ChangelogRelay] Entry ${claimed._id} already in Discord as message ${existing.id} — adopted, not reposted.`);
+          console.log(`[ChangelogRelay] Entry ${claimed._id} already in Discord as message ${existing.id} - adopted, not reposted.`);
           continue;
         }
       }
@@ -300,7 +300,7 @@ async function postNewEntries(channel, audience) {
       await sleep(1000);
     } catch (err) {
       await markFailed(err);
-      console.error(`[ChangelogRelay] Failed to post entry ${claimed._id} ("${cleanTitle(claimed.title)}") — will retry in ${RETRY_MS / 1000}s:`, discordErrorDetail(err));
+      console.error(`[ChangelogRelay] Failed to post entry ${claimed._id} ("${cleanTitle(claimed.title)}") - will retry in ${RETRY_MS / 1000}s:`, discordErrorDetail(err));
     }
   }
 }
@@ -319,15 +319,15 @@ async function relayChangelogEntries(client) {
     ]);
     if (!publicChannel) {
       publicChannel = await resolveChannelByName(client, guildId, isPublicChangelogName).catch(() => null);
-      if (publicChannel) console.log(`[ChangelogRelay] Public changelog channel ID ${CHANGELOG_CHANNEL_ID} did not resolve — using #${publicChannel.name} (${publicChannel.id}) found by name.`);
+      if (publicChannel) console.log(`[ChangelogRelay] Public changelog channel ID ${CHANGELOG_CHANNEL_ID} did not resolve - using #${publicChannel.name} (${publicChannel.id}) found by name.`);
     }
     if (!staffChannel) {
       staffChannel = await resolveChannelByName(client, guildId, isStaffChangelogName).catch(() => null);
-      if (staffChannel) console.log(`[ChangelogRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${staffChannel.name} (${staffChannel.id}) found by name.`);
+      if (staffChannel) console.log(`[ChangelogRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve - using #${staffChannel.name} (${staffChannel.id}) found by name.`);
     }
     if (!staffChannel) {
       staffChannel = await resolveChannelByName(client, guildId, isStaffAnnouncementName).catch(() => null);
-      if (staffChannel) console.log(`[ChangelogRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${staffChannel.name} (${staffChannel.id}) found by name (staff announcements).`);
+      if (staffChannel) console.log(`[ChangelogRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve - using #${staffChannel.name} (${staffChannel.id}) found by name (staff announcements).`);
     }
     if (!publicChannel) await stampAudienceError('public', `Discord changelog channel not found (ID ${CHANGELOG_CHANNEL_ID} and no #changelog channel by name).`);
     if (!staffChannel) await stampAudienceError('staff', `Staff changelog channel not found (ID ${STAFF_CHANGELOG_CHANNEL_ID} and no #staff-changelog/#staff-announcements channel by name).`);

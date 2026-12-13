@@ -110,7 +110,7 @@ module.exports = [
 
       const report = await PlayerReport.findById(reportId);
       if (!report) return interaction.editReply(ephemeralEmbed('Report not found.', true));
-      // Already decided (e.g. from the web dashboard Staff Panel) — never
+      // Already decided (e.g. from the web dashboard Staff Panel) - never
       // apply the punishment twice.
       if (report.status !== 'pending') return interaction.editReply(ephemeralEmbed(`This report was already ${report.status}${report.reviewedById ? ` by <@${report.reviewedById}>` : ''}.`, true));
 

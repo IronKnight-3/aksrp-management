@@ -1,6 +1,6 @@
 // VC voice dispatch: the bot joins a voice channel, speaks new CAD calls
-// aloud (TTS), and — with opusscript (pure JS/WASM, no native compile
-// — safe on hosts like Wispbyte with CPU limits) + a transcriber — listens,
+// aloud (TTS), and - with opusscript (pure JS/WASM, no native compile
+// - safe on hosts like Wispbyte with CPU limits) + a transcriber - listens,
 // transcribes speech, and acts on ten-codes heard:
 //   call-type codes  -> creates a CadCall + AI-assigns least-busy unit
 //   10-19            -> latest dispatched call -> enroute
@@ -9,17 +9,17 @@
 // (CadCall / CadCharacter), so bot + web stay in sync.
 //
 // Transcription chain (first that works wins):
-//   1. Grok/xAI  — GROK_API_KEY (or XAI_API_KEY) in the bot .env.
+//   1. Grok/xAI  - GROK_API_KEY (or XAI_API_KEY) in the bot .env.
 //      POST {STT_BASE_URL}/stt (default https://api.x.ai/v1/stt) with
-//      multipart file + language=en. No model field — xAI's STT
+//      multipart file + language=en. No model field - xAI's STT
 //      endpoint is fixed server-side (grok-voice-transcribe).
-//   2. OpenAI    — OPENAI_API_KEY (whisper-1).
-//   3. Local     — @huggingface/transformers Whisper running in Node
+//   2. OpenAI    - OPENAI_API_KEY (whisper-1).
+//   3. Local     - @huggingface/transformers Whisper running in Node
 //      (npm i @huggingface/transformers; model WHISPER_MODEL env,
 //      default Xenova/whisper-tiny.en). Free + offline after download.
 // Speaking needs: npm i @discordjs/voice
 // Listening needs: npm i @discordjs/voice opusscript mpg123-decoder
-// (all pure JS — nothing compiles) + any transcriber above. If
+// (all pure JS - nothing compiles) + any transcriber above. If
 // @discordjs/opus happens to be installed it is preferred, but it is
 // NOT required and must not be installed on CPU-capped hosts.
 //
@@ -31,7 +31,7 @@ const os = require('os');
 const path = require('path');
 
 let voice = null;
-try { voice = require('@discordjs/voice'); } catch (e) { console.warn('[VcDispatch] @discordjs/voice not installed — VC features unavailable:', e.message); }
+try { voice = require('@discordjs/voice'); } catch (e) { console.warn('[VcDispatch] @discordjs/voice not installed - VC features unavailable:', e.message); }
 let OpusEncoder = null;
 try { ({ OpusEncoder } = require('@discordjs/opus')); } catch { OpusEncoder = null; }
 let OpusScript = null;
@@ -124,24 +124,24 @@ const CODE_TYPES = [
 ];
 
 // Arkansas State Police 10-code meanings (mirrors CAD_CODES in the API) so
-// voice read-backs + logs can say "10-8 — In service" instead of the raw
+// voice read-backs + logs can say "10-8 - In service" instead of the raw
 // transcript ("despatch show me teneight").
 const TEN_MEANINGS = {
   '10-1': 'Receiving poorly', '10-2': 'Receiving well', '10-3': 'Negative / No',
-  '10-4': 'Affirmative / Yes — acknowledged', '10-6': 'Busy', '10-7': 'Out of service',
+  '10-4': 'Affirmative / Yes - acknowledged', '10-6': 'Busy', '10-7': 'Out of service',
   '10-8': 'In service', '10-9': 'Repeat last transmission', '10-11': 'Send wrecker',
   '10-13': 'Weather / road report', '10-14': 'Escort / convoy', '10-15': 'Prisoner in custody',
   '10-16': 'Send ambulance', '10-19': 'Enroute to (location)', '10-20': 'What is your location?',
   '10-22': 'Disregard last information', '10-23': 'Stand by', '10-24': 'Traffic stop',
   '10-25': 'Intoxicated driver (DWI)', '10-26': 'Reckless driver', '10-27': 'Armed person',
   '10-28': 'Vehicle registration check (plate)', '10-29': 'Local warrant check (person)',
-  '10-30': 'Driver license check', '10-33': 'Emergency traffic — officer needs help',
-  '10-37': 'Pursuit in progress', '10-38': 'Accident — property damage, road NOT blocked',
-  '10-39': 'Accident — property damage, road IS blocked', '10-41': 'Beginning tour of duty',
+  '10-30': 'Driver license check', '10-33': 'Emergency traffic - officer needs help',
+  '10-37': 'Pursuit in progress', '10-38': 'Accident - property damage, road NOT blocked',
+  '10-39': 'Accident - property damage, road IS blocked', '10-41': 'Beginning tour of duty',
   '10-42': 'Ending tour of duty', '10-53': 'Road blocked / hazard', '10-57': 'Fight in progress',
-  '10-65': 'Hit and run — no injury', '10-98': 'Finished with last assignment',
+  '10-65': 'Hit and run - no injury', '10-98': 'Finished with last assignment',
 };
-function codeLabel(code) { return TEN_MEANINGS[code] ? `${code} — ${TEN_MEANINGS[code]}` : code; }
+function codeLabel(code) { return TEN_MEANINGS[code] ? `${code} - ${TEN_MEANINGS[code]}` : code; }
 
 const _ONES = { ZERO: '0', OH: '0', ONE: '1', TWO: '2', THREE: '3', FOUR: '4', FIVE: '5', SIX: '6', SEVEN: '7', EIGHT: '8', NINE: '9' };
 const _TEENS = { TEN: '10', ELEVEN: '11', TWELVE: '12', THIRTEEN: '13', FOURTEEN: '14', FIFTEEN: '15', SIXTEEN: '16', SEVENTEEN: '17', EIGHTEEN: '18', NINETEEN: '19' };
@@ -301,7 +301,7 @@ async function handleTranscript(guildId, transcript) {
       const call = await m.CadCall.findOne({ guildId, status: 'dispatched' }).sort({ createdAt: -1 }).lean().catch(() => null);
       if (call) {
         await m.CadCall.updateOne({ _id: call._id }, { $set: { status: 'enroute', updatedAt: new Date() } }).catch(() => null);
-        await m.CadCall.updateOne({ _id: call._id }, { $push: { timeline: { at: new Date(), by: 'VC Dispatch', text: '10-19 — Enroute to location (VC voice)' } } }).catch(() => null);
+        await m.CadCall.updateOne({ _id: call._id }, { $push: { timeline: { at: new Date(), by: 'VC Dispatch', text: '10-19 - Enroute to location (VC voice)' } } }).catch(() => null);
         speak(session, `10-19 received. ${call.type} marked enroute.`);
       }
       continue;
@@ -321,18 +321,18 @@ async function handleTranscript(guildId, transcript) {
       || CODE_TYPES.find((t) => t.code10 === code);
     if (!guess) {
       // Addressed to Dispatch ("Dispatch, show me ten-four") but not an
-      // actionable code — read the meaning back so the unit hears it.
+      // actionable code - read the meaning back so the unit hears it.
       if (wake && meaning) speak(session, `${code}. ${meaning}.`);
       continue;
     }
     const unit = await leastBusyUnit(guess.division).catch(() => null);
     const call = await m.CadCall.create({
       guildId, division: guess.division, type: guess.type, code10: code,
-      location: 'Heard on VC radio', description: `Created from VC voice: “${pretty.slice(0, 200)}”`,
+      location: 'Heard on VC radio', description: `Created from VC voice: "${pretty.slice(0, 200)}"`,
       priority: 2, status: unit ? 'dispatched' : 'pending', source: 'manual',
       ...(unit ? { assignedCharacterId: String(unit._id), assignedCallsign: unit.callsign, assignedName: unit.name } : {}),
       createdByCharacterId: null, createdByName: 'VC Dispatch (voice)',
-      timeline: [{ at: new Date(), by: 'VC Dispatch', text: `VC voice call created — ${codeLabel(code)}${unit ? ` · auto-assigned ${unit.callsign}` : ''}` }],
+      timeline: [{ at: new Date(), by: 'VC Dispatch', text: `VC voice call created - ${codeLabel(code)}${unit ? ` · auto-assigned ${unit.callsign}` : ''}` }],
       createdAt: new Date(), updatedAt: new Date(),
     }).catch((e) => { console.error('[VcDispatch] call create failed:', e.message); return null; });
     if (call) speak(session, `New call created. ${guess.type} for ${guess.division.toUpperCase()}${unit ? `. Assigned to ${unit.callsign}.` : '. No unit available.'}`);
@@ -408,7 +408,7 @@ function attachReceiver(session) {
   if (!voice || !hasOpus() || !hasTranscriber() || !session.connection?.receiver) return;
   const buffers = new Map();
   const sub = (userId) => {
-    if (buffers.has(userId)) return; // already recording this user — don't reset their buffer
+    if (buffers.has(userId)) return; // already recording this user - don't reset their buffer
     try {
       const stream = session.connection.receiver.subscribe(userId, { mode: voice.EndBehaviorType.AfterSilence, end: { duration: 1200 } });
       buffers.set(userId, []);
@@ -452,7 +452,7 @@ async function pollCalls(session) {
 }
 
 async function joinVc(guild, channel) {
-  if (!voice) throw new Error('Missing dependency: run `npm i @discordjs/voice opusscript mpg123-decoder` on the bot host (pure JS, nothing compiles — do NOT install @discordjs/opus on CPU-capped hosts). Also set GROK_API_KEY for voice-to-text (or npm i @huggingface/transformers for free local Whisper).');
+  if (!voice) throw new Error('Missing dependency: run `npm i @discordjs/voice opusscript mpg123-decoder` on the bot host (pure JS, nothing compiles - do NOT install @discordjs/opus on CPU-capped hosts). Also set GROK_API_KEY for voice-to-text (or npm i @huggingface/transformers for free local Whisper).');
   const existing = sessions.get(guild.id);
   if (existing) leaveVc(guild.id);
   const connection = voice.joinVoiceChannel({ channelId: channel.id, guildId: guild.id, adapterCreator: guild.voiceAdapterCreator, selfDeaf: false });
@@ -461,9 +461,9 @@ async function joinVc(guild, channel) {
   const session = { guildId: guild.id, channelId: channel.id, connection, player, since: new Date(), timer: null };
   sessions.set(guild.id, session);
   session.timer = setInterval(() => pollCalls(session), 4000);
-  if (!hasOpus()) console.warn('[VcDispatch] opusscript missing — cannot decode VC audio for ten-codes. Run on the bot host: npm i opusscript mpg123-decoder');
-  if (!hasTranscriber()) console.warn('[VcDispatch] No transcriber available — spoken ten-codes will NOT be understood. Set GROQ_API_KEY (free Groq Whisper), GROK_API_KEY/XAI_API_KEY, or OPENAI_API_KEY in the bot .env, or npm i @huggingface/transformers.');
-  else if (!process.env.GROK_API_KEY && !process.env.XAI_API_KEY && !process.env.OPENAI_API_KEY && !process.env.GROQ_API_KEY) console.warn('[VcDispatch] No STT API key set — falling back to local Whisper (@huggingface/transformers). If that package is not installed on this host, spoken ten-codes will not work.');
+  if (!hasOpus()) console.warn('[VcDispatch] opusscript missing - cannot decode VC audio for ten-codes. Run on the bot host: npm i opusscript mpg123-decoder');
+  if (!hasTranscriber()) console.warn('[VcDispatch] No transcriber available - spoken ten-codes will NOT be understood. Set GROQ_API_KEY (free Groq Whisper), GROK_API_KEY/XAI_API_KEY, or OPENAI_API_KEY in the bot .env, or npm i @huggingface/transformers.');
+  else if (!process.env.GROK_API_KEY && !process.env.XAI_API_KEY && !process.env.OPENAI_API_KEY && !process.env.GROQ_API_KEY) console.warn('[VcDispatch] No STT API key set - falling back to local Whisper (@huggingface/transformers). If that package is not installed on this host, spoken ten-codes will not work.');
   attachReceiver(session);
   connection.on(voice.VoiceConnectionStatus.Disconnected, () => { if (sessions.get(guild.id) === session) leaveVc(guild.id); });
   return session;

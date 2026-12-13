@@ -14,7 +14,7 @@ module.exports = {
     .setDescription('Manage staff shifts and review weekly shift and trainer quotas.')
     .addSubcommand(sub =>
       sub.setName('manage')
-        .setDescription('Open your shift control panel — go on duty, take a break, or end your shift.'))
+        .setDescription('Open your shift control panel - go on duty, take a break, or end your shift.'))
     .addSubcommand(sub => sub.setName('leaderboard').setDescription('See this week\'s shift time for all staff.'))
     .addSubcommand(sub =>
       sub.setName('history')
@@ -76,7 +76,7 @@ module.exports = {
         : await Promise.all(entries.map(async (e, i) => {
             const badge = e.metQuota ? '<a:checkmark:1482036290022015014>' : '<a:xmark:1482372774684000306>';
             const trainingLine = e.isTrainer ? ` · Training **${Math.min(e.trainingCount, shifts.TRAINER_WEEKLY_TRAINING_QUOTA)}/${shifts.TRAINER_WEEKLY_TRAINING_QUOTA}**` : '';
-            return `\`#${i + 1}\` <@${e.id}> — **${shifts.formatDuration(e.totalMs)}**${trainingLine} ${badge}`;
+            return `\`#${i + 1}\` <@${e.id}> - **${shifts.formatDuration(e.totalMs)}**${trainingLine} ${badge}`;
           }));
 
       const container = new ContainerBuilder()
@@ -112,20 +112,20 @@ module.exports = {
         const dateStr = `<t:${Math.floor(r.startedAt.getTime() / 1000)}:d>`;
         if (r.source === 'admin_add' || r.source === 'admin_remove') {
           const sign = r.durationMs >= 0 ? '+' : '-';
-          return `${dateStr} — **${sign}${shifts.formatDuration(Math.abs(r.durationMs))}** manual adjustment${r.adjustedReason ? ` — ${r.adjustedReason}` : ''} (by <@${r.adjustedBy}>)`;
+          return `${dateStr} - **${sign}${shifts.formatDuration(Math.abs(r.durationMs))}** manual adjustment${r.adjustedReason ? ` - ${r.adjustedReason}` : ''} (by <@${r.adjustedBy}>)`;
         }
         if (r.status !== 'ended') {
-          return `${dateStr} — *(ongoing, ${r.status})*`;
+          return `${dateStr} - *(ongoing, ${r.status})*`;
         }
         const durationLabel = shifts.formatDuration(r.durationMs);
         const sourceLabel = r.source === 'ingame' ? 'in-game' : r.source === 'admin_force_end' ? `force-ended by <@${r.adjustedBy}>` : 'Discord';
-        return `${dateStr} — **${durationLabel}** (${sourceLabel})`;
+        return `${dateStr} - **${durationLabel}** (${sourceLabel})`;
       });
 
       return interaction.editReply({
         components: [statusContainer(
           0x5865F2,
-          `<:document:1515840428996562946> Shift History — ${target.username}`,
+          `<:document:1515840428996562946> Shift History - ${target.username}`,
           `${lines.join('\n')}\n\n-# Showing the ${records.length} most recent record(s).`
         )],
         flags: MessageFlags.IsComponentsV2

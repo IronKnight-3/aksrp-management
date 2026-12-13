@@ -17,7 +17,7 @@ const ErlcPunishment = require('../models/ErlcPunishment');
 const Verification = require('../models/Verification');
 const shifts = require('./shifts');
 
-const ERLC_MOD_LOG_CHANNEL_ID = '1459609025783136389'; // universal — every punishment type
+const ERLC_MOD_LOG_CHANNEL_ID = '1459609025783136389'; // universal - every punishment type
 const BOLO_LOG_CHANNEL_ID = '1482048979217678419';     // BOLO approvals only
 const ERLC_COMMAND_LOG_CHANNEL_ID = '1459609025552580750'; // where ER:LC's native webhook posts "Command Usage" embeds
 const ERLC_LEAVE_LOG_CHANNEL_ID = '1459609025552580747';
@@ -293,11 +293,11 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
   if (type === 'ban' && !skipBanPermissionCheck) {
     const authorized = await canLogBansByRobloxId(guild, loggedById);
     if (!authorized) {
-      console.log(`[ERLC] Unauthorized ban logging blocked — ${loggedByUsername}:${loggedById} is not linked to an account with ban-logging permission.`);
+      console.log(`[ERLC] Unauthorized ban logging blocked - ${loggedByUsername}:${loggedById} is not linked to an account with ban-logging permission.`);
 
-      await erlc.sendCommand(guild.id, `:pm ${loggedByUsername} You do not have permission to log bans. This ban was not recorded in the punishment system — notify an approver.`).catch(() => null);
+      await erlc.sendCommand(guild.id, `:pm ${loggedByUsername} You do not have permission to log bans. This ban was not recorded in the punishment system - notify an approver.`).catch(() => null);
       await dmLinkedDiscordAccount(client, loggedById, {
-        title: 'Ban Not Logged — Missing Permission',
+        title: 'Ban Not Logged - Missing Permission',
         body: `You ran \`:ban ${robloxUsername}\` in-game, but only <@&${BOLO_APPROVER_ROLE_ID}> (or an Administrator) can log bans. This was **not** recorded as an official punishment.`
       });
 
@@ -306,11 +306,11 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
         const flagContainer = new ContainerBuilder()
           .addTextDisplayComponents(
             new TextDisplayBuilder().setContent(
-              `### <:hazard:1516053028258451456> Unauthorized Ban Command — Needs Review\n` +
+              `### <:hazard:1516053028258451456> Unauthorized Ban Command - Needs Review\n` +
               `> **Player:** ${robloxUsername}${buildRobloxProfileLink(robloxId) ? ` ([Profile](${buildRobloxProfileLink(robloxId)}))` : ''}\n` +
               `> **Command Run By:** ${loggedByUsername} (not authorized to log bans)\n` +
               `> **Reason Given:** ${reason}\n\n` +
-              `The in-game ban may have already taken effect. This was not added to the official punishment record — a <@&${BOLO_APPROVER_ROLE_ID}> should verify and manually log it with \`/punishment create\` if legitimate.`
+              `The in-game ban may have already taken effect. This was not added to the official punishment record - a <@&${BOLO_APPROVER_ROLE_ID}> should verify and manually log it with \`/punishment create\` if legitimate.`
             )
           );
         await flagChannel.send({ components: [flagContainer], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
@@ -327,12 +327,12 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
 
     const existingPending = await ErlcPunishment.findOne(duplicateQuery).catch(() => null);
     if (existingPending) {
-      console.log(`[ERLC] Duplicate BOLO blocked for ${robloxUsername} — already pending as ${existingPending.punishmentId}`);
+      console.log(`[ERLC] Duplicate BOLO blocked for ${robloxUsername} - already pending as ${existingPending.punishmentId}`);
 
       await erlc.sendCommand(guild.id, `:pm ${loggedByUsername} A BOLO for ${robloxUsername} is already pending approval (ID: ${existingPending.punishmentId}).`).catch(() => null);
       await dmLinkedDiscordAccount(client, loggedById, {
         title: 'Duplicate BOLO Blocked',
-        body: `A BOLO for **${robloxUsername}** is already pending approval — ID \`${existingPending.punishmentId}\`, submitted by ${existingPending.loggedByUsername}.\n\nYour new submission was not created to avoid duplicate cases.`
+        body: `A BOLO for **${robloxUsername}** is already pending approval - ID \`${existingPending.punishmentId}\`, submitted by ${existingPending.loggedByUsername}.\n\nYour new submission was not created to avoid duplicate cases.`
       });
 
       return null;
@@ -346,7 +346,7 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
     if (type === 'ban') {
       await dmLinkedDiscordAccount(client, robloxId, {
         title: 'You have been banned from the ER:LC server',
-        body: `**Reason:** ${safeReason}\n\nIf you believe this ban was a mistake, you can appeal it on our website — choose **ER:LC ban appeal**, enter your Roblox username (${robloxUsername}), and explain what happened. If a High Rank+ approves it, you will be automatically unbanned.${erlcAppealUrl() ? `\n\nAppeal here: ${erlcAppealUrl()}` : ''}`
+        body: `**Reason:** ${safeReason}\n\nIf you believe this ban was a mistake, you can appeal it on our website - choose **ER:LC ban appeal**, enter your Roblox username (${robloxUsername}), and explain what happened. If a High Rank+ approves it, you will be automatically unbanned.${erlcAppealUrl() ? `\n\nAppeal here: ${erlcAppealUrl()}` : ''}`
       }).catch(() => null);
     }
     try {
@@ -458,7 +458,7 @@ async function handleRejoinCheck(client, guild, joinEntry) {
 
   await dmLinkedDiscordAccount(client, robloxId, {
     title: 'You have been banned from the ER:LC server',
-    body: `You rejoined the server within 30 minutes of being kicked, which triggers an automatic ban.\n\nOriginal kick reason: ${recentKick.reason}\n\nIf you believe this was a mistake, you can appeal it on our website — choose **ER:LC ban appeal** and enter your Roblox username. If a High Rank+ approves it, you will be automatically unbanned.${erlcAppealUrl() ? `\n\nAppeal here: ${erlcAppealUrl()}` : ''}`
+    body: `You rejoined the server within 30 minutes of being kicked, which triggers an automatic ban.\n\nOriginal kick reason: ${recentKick.reason}\n\nIf you believe this was a mistake, you can appeal it on our website - choose **ER:LC ban appeal** and enter your Roblox username. If a High Rank+ approves it, you will be automatically unbanned.${erlcAppealUrl() ? `\n\nAppeal here: ${erlcAppealUrl()}` : ''}`
   });
 }
 
@@ -704,7 +704,7 @@ async function approveBolo(client, guild, punishmentId, approverDiscordId) {
   if (!doc) {
     const existing = await ErlcPunishment.findOne({ punishmentId }).catch(() => null);
     return { ok: false, error: existing
-      ? `This BOLO was already ${existing.status}${existing.discordApproverId ? ` by <@${existing.discordApproverId}>` : ''} — it can only be decided once.`
+      ? `This BOLO was already ${existing.status}${existing.discordApproverId ? ` by <@${existing.discordApproverId}>` : ''} - it can only be decided once.`
       : 'BOLO not found.' };
   }
 
@@ -751,7 +751,7 @@ async function approveBolo(client, guild, punishmentId, approverDiscordId) {
 
   await dmLinkedDiscordAccount(client, doc.robloxId, {
     title: 'You have been banned from the ER:LC server',
-    body: `A BOLO against your account was approved by server staff.\n\n**Reason:** ${doc.reason}\n\nIf you believe this ban was a mistake, you can appeal it on our website — choose **ER:LC ban appeal** and enter your Roblox username. If a High Rank+ approves it, you will be automatically unbanned.${erlcAppealUrl() ? `\n\nAppeal here: ${erlcAppealUrl()}` : ''}`
+    body: `A BOLO against your account was approved by server staff.\n\n**Reason:** ${doc.reason}\n\nIf you believe this ban was a mistake, you can appeal it on our website - choose **ER:LC ban appeal** and enter your Roblox username. If a High Rank+ approves it, you will be automatically unbanned.${erlcAppealUrl() ? `\n\nAppeal here: ${erlcAppealUrl()}` : ''}`
   });
 
   return { ok: true, doc, banDoc, recordWarning: banDoc ? null : 'The in-game ban succeeded, but its separate ban record could not be saved.' };
@@ -766,7 +766,7 @@ async function denyBolo(punishmentId, approverDiscordId) {
   if (!doc) {
     const existing = await ErlcPunishment.findOne({ punishmentId }).catch(() => null);
     return { ok: false, error: existing
-      ? `This BOLO was already ${existing.status}${existing.discordApproverId ? ` by <@${existing.discordApproverId}>` : ''} — it can only be decided once.`
+      ? `This BOLO was already ${existing.status}${existing.discordApproverId ? ` by <@${existing.discordApproverId}>` : ''} - it can only be decided once.`
       : 'BOLO not found.' };
   }
   return { ok: true, doc };

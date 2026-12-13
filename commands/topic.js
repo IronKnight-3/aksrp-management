@@ -33,7 +33,7 @@ module.exports = {
   description: 'Post a topic change notice, optionally with a specific new topic.',
 
   async execute(message, args) {
-    // Same tier as /warn and /timeout — this is a lower-severity
+    // Same tier as /warn and /timeout - this is a lower-severity
     // moderation action (steering a conversation, not punishing anyone).
     // memberHasTier already includes the guild-owner bypass.
     if (!(await memberHasTier(message.member, 'moderationRoles'))) {

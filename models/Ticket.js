@@ -7,7 +7,7 @@ const ticketSchema = new mongoose.Schema({
 
   channelId: { type: String, required: true },
   // The channel's name at creation time, kept even after the channel
-  // itself gets deleted on close — used anywhere a ticket needs to be
+  // itself gets deleted on close - used anywhere a ticket needs to be
   // referenced in text after the fact (e.g. rating logs), since a
   // <#channelId> mention just shows as a dead/unknown-channel link once
   // the channel is gone.
@@ -20,7 +20,7 @@ const ticketSchema = new mongoose.Schema({
   // 'closed'  -> archived/deleted
   status: { type: String, enum: ['open', 'claimed', 'closed'], default: 'open' },
 
-  // The original opening message — claim/unclaim edits this message in
+  // The original opening message - claim/unclaim edits this message in
   // place (status line + buttons) rather than posting new messages.
   openingMessageId: { type: String, default: null },
 
@@ -37,7 +37,7 @@ const ticketSchema = new mongoose.Schema({
   modalAnswers: { type: mongoose.Schema.Types.Mixed, default: {} },
 
   createdAt: { type: Date, default: Date.now },
-  lastActivityAt: { type: Date, default: Date.now }, // bumped on every message sent in the channel — drives the 3-day auto-close
+  lastActivityAt: { type: Date, default: Date.now }, // bumped on every message sent in the channel - drives the 3-day auto-close
 
   closedAt: { type: Date, default: null },
   closedBy: { type: String, default: null },       // discordId, or 'auto' for the inactivity sweep
@@ -49,14 +49,14 @@ const ticketSchema = new mongoose.Schema({
   rating: { type: Number, default: null },           // 1-5, from the post-close feedback DM
   ratedAt: { type: Date, default: null },
 
-  // Staff-initiated scheduled close (/ticket closerequest) — separate from
+  // Staff-initiated scheduled close (/ticket closerequest) - separate from
   // the opener's button-based request-close flow. Cleared if cancelled.
   scheduledCloseAt: { type: Date, default: null },
   scheduledCloseReason: { type: String, default: null },
   scheduledCloseBy: { type: String, default: null },
 
   // General Support tickets get an AI-assist attempt before staff are
-  // pinged — these track whether that's still pending (so the button
+  // pinged - these track whether that's still pending (so the button
   // handlers and the fallback timeout don't double-process) and whether
   // staff have since been pinged in (either by "not resolved" or timeout).
   aiResolutionPending: { type: Boolean, default: false },

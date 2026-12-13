@@ -69,8 +69,8 @@ async function buildPanel(applicationsState, guild) {
   const closedKeys = Object.keys(TYPES).filter((key) => applicationIsClosed(state, key));
   const allClosed = closedKeys.length === Object.keys(TYPES).length;
   const intro = allClosed
-    ? `## AKSRP Application Panel\n${DIVIDER}\n> **Applications are currently closed.** We're not accepting applications for any team right now — please check back later. Thank you for your interest in AKSRP!`
-    : `## AKSRP Application Panel\n${DIVIDER}\n> Welcome to the **AKSRP** application panel. We're glad you're interested in joining our team and building your career with us. ${closedKeys.length ? '**Some teams are currently closed** — their buttons are greyed out below.' : 'Review the teams below and select **Apply now** to get started.'}`;
+    ? `## AKSRP Application Panel\n${DIVIDER}\n> **Applications are currently closed.** We're not accepting applications for any team right now - please check back later. Thank you for your interest in AKSRP!`
+    : `## AKSRP Application Panel\n${DIVIDER}\n> Welcome to the **AKSRP** application panel. We're glad you're interested in joining our team and building your career with us. ${closedKeys.length ? '**Some teams are currently closed** - their buttons are greyed out below.' : 'Review the teams below and select **Apply now** to get started.'}`;
   const container = new ContainerBuilder();
   const topBanner = await resolveBannerUrl(TOP_BANNER_URL, guild).catch(() => null);
   if (topBanner) container.addMediaGalleryComponents(banner(topBanner));
@@ -124,7 +124,7 @@ async function refreshApplicationPanel(guild) {
       // it immediately and this can't duplicate repeatedly.
       const posted = await channel.send({ components: [await buildPanel(control, guild)], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
       if (posted) {
-        console.warn('[Applications] panel message was missing — reposted a fresh application panel.');
+        console.warn('[Applications] panel message was missing - reposted a fresh application panel.');
         return true;
       }
       console.error('[Applications] panel refresh: panel missing and repost failed. Post a fresh panel with -applicationpanel.');
@@ -146,7 +146,7 @@ function buildPromptContainer(doc, questionIndex, { answered = false } = {}) {
     `## ${TYPES[doc.type].label} Application\n${DIVIDER}\n` +
     `Question **${questionIndex + 1}/${QUESTIONS[doc.type].length}**\n\n` +
     `**${question.prompt || question.label}**\n` +
-    `${question.required ? 'Required' : 'Optional'} · ${question.min}–${question.max} characters` +
+    `${question.required ? 'Required' : 'Optional'} · ${question.min}-${question.max} characters` +
     (question.note ? `\n-# ${question.note}` : '')
   )).addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`application_answer_${doc.type}_${doc.id}_${questionIndex}`).setLabel(answered ? (canResubmit ? 'Edit answer' : 'Submitted') : 'Answer').setStyle(answered && !canResubmit ? ButtonStyle.Secondary : ButtonStyle.Primary).setDisabled(answered && !canResubmit),

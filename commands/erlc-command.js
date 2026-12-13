@@ -25,14 +25,14 @@ const ERLC_COMMANDS = {
 // Note: this replaces the old position-based "this role or higher"
 // check (hasRoleOrHigher) with explicit list-membership via the
 // erlcStaffRoles/erlcSeniorStaffRoles tiers configured in /config. This is
-// a deliberate behavior change — list membership is far easier for a
+// a deliberate behavior change - list membership is far easier for a
 // server admin to reason about through /config (add exactly the roles
 // that should have access) than Discord role *position*, which has no
 // visibility from inside a slash command and is easy to misconfigure.
 //
 // On top of the configured tiers, anyone at Management Team or higher
 // on the utils/ranks.js ladder (their most senior managed role is in
-// the Ownership or Management team) is always accepted — holding e.g.
+// the Ownership or Management team) is always accepted - holding e.g.
 // Senior Management or an Ownership rank must not be denied just
 // because the exact tier role isn't on the list (reported bug: a
 // Management+ user denied /erlc-command for lacking the literal
@@ -61,7 +61,7 @@ async function requireErlcCommandAccess(interaction, tier) {
   await denyMissingRole(
     interaction,
     [...new Set([...(roleIds || []), TEAM_TAGS.management])],
-    'Holding the Management Team role — or any higher rank on the ranks ladder (Ownership/Management teams) — also has access.'
+    'Holding the Management Team role - or any higher rank on the ranks ladder (Ownership/Management teams) - also has access.'
   );
   return false;
 }
@@ -157,10 +157,10 @@ module.exports = {
       }
     }
 
-    // Every other command needs a text argument — collected via modal.
+    // Every other command needs a text argument - collected via modal.
     const modal = new ModalBuilder()
       .setCustomId(`erlc_modal_${cmdKey}`)
-      .setTitle(`ER:LC — ${cmdDef.label}`);
+      .setTitle(`ER:LC - ${cmdDef.label}`);
 
     const input = new TextInputBuilder()
       .setCustomId('erlc_input_value')

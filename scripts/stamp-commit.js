@@ -2,7 +2,7 @@
 // utils/botControl.resolveBotCommit() can identify the running deploy
 // even when the runtime environment has no git binary / .git checkout.
 // Runs from the package.json postinstall hook during the host's
-// `npm ci` deploy step — at that point git + .git exist (the deploy
+// `npm ci` deploy step - at that point git + .git exist (the deploy
 // itself just ran `git pull`). Never fails the install.
 const fs = require('fs');
 const cp = require('child_process');

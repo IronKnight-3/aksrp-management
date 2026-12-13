@@ -210,7 +210,7 @@ module.exports = {
     // FIXED: Changed to use the actual Server Name instead of the bot's username
     const mainContainer = new ContainerBuilder()
       .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`# <:cmgt:1516048706707914903> ${interaction.guild.name} — Help`)
+        new TextDisplayBuilder().setContent(`# <:cmgt:1516048706707914903> ${interaction.guild.name} - Help`)
       )
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(

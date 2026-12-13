@@ -52,7 +52,7 @@ module.exports = {
       let caseLogsText = '### Recent Logs (Max 10):\n';
       cases.forEach(c => {
         const issuedBy = c.moderatorId ? `<@${c.moderatorId}>` : '*Unknown (legacy case)*';
-        caseLogsText += `<:dot:1515840430938259588> **[${c.caseId}]** \`${c.action.toUpperCase()}\` | Reason: *${c.reason}* — Issued by ${issuedBy}\n`;
+        caseLogsText += `<:dot:1515840430938259588> **[${c.caseId}]** \`${c.action.toUpperCase()}\` | Reason: *${c.reason}* - Issued by ${issuedBy}\n`;
       });
       
       container.addTextDisplayComponents(

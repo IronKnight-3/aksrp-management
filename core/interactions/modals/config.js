@@ -1,5 +1,5 @@
 // Modal handlers: /config menus.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -20,12 +20,12 @@ module.exports = [
         return interaction.editReply({ content: `<a:checkmark:1482036290022015014> Setting saved.` });
       } catch (err) {
         console.error('[Config] Failed to save setting:', err);
-        return interaction.editReply({ content: 'Something went wrong saving that — try again.' }).catch(() => null);
+        return interaction.editReply({ content: 'Something went wrong saving that - try again.' }).catch(() => null);
       }
       return CONTINUE;
     }
   },
-  // /config template-edit modal submit — save the edited fields
+  // /config template-edit modal submit - save the edited fields
   {
     match: (interaction) => interaction.customId.startsWith('config_template_modal_'),
     async handle(interaction) {
@@ -39,7 +39,7 @@ module.exports = [
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         // Merge over the existing effective values rather than overwrite
-        // wholesale — an empty submitted field means "reset to default"
+        // wholesale - an empty submitted field means "reset to default"
         // (Discord modals can't distinguish "left blank" from "cleared",
         // so blank is treated as "use the default" here).
         const existing = await getTemplate(interaction.guild.id, templateKey);
@@ -56,7 +56,7 @@ module.exports = [
         });
       } catch (err) {
         console.error('[Config] Failed to save template edit:', err);
-        return interaction.editReply({ content: 'Something went wrong saving that — try again.' }).catch(() => null);
+        return interaction.editReply({ content: 'Something went wrong saving that - try again.' }).catch(() => null);
       }
       return CONTINUE;
     }

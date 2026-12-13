@@ -1,4 +1,4 @@
-// Small shared state object — avoids a circular require between index.js
+// Small shared state object - avoids a circular require between index.js
 // and command files that need to read live bot state (like /ping showing
 // the last anti-nuke trigger). Anything reading this should treat it as
 // read-only; only index.js writes to it.

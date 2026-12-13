@@ -4,7 +4,7 @@ const { ContainerBuilder, MessageFlags, SeparatorBuilder, SeparatorSpacingSize, 
 // Handbook change posts. The dashboard API writes a HandbookChangePost
 // row (with a human-readable summary computed at save time) whenever a
 // handbook is created/edited/deleted; the bot relays it to the staff
-// changelog channel, oldest first, up to 3 per poll. No accent color —
+// changelog channel, oldest first, up to 3 per poll. No accent color -
 // changelog posts intentionally render plain.
 const STAFF_CHANGELOG_CHANNEL_ID = process.env.STAFF_CHANGELOG_DISCORD_CHANNEL_ID || '1459609024507940973';
 
@@ -22,7 +22,7 @@ async function resolveStaffChannel(client) {
     .filter((c) => { const n = String(c.name || '').toLowerCase(); return c.isTextBased() && typeof c.send === 'function' && n.includes('staff') && (n.includes('changelog') || n.includes('change-log') || n.includes('change_log') || n.includes('announcement')); })
     .sort((a, b) => ((a.position ?? 0) - (b.position ?? 0)) || (a.id < b.id ? -1 : 1));
   const found = hits.first() || null;
-  if (found) console.log(`[HandbookRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${found.name} (${found.id}) found by name.`);
+  if (found) console.log(`[HandbookRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve - using #${found.name} (${found.id}) found by name.`);
   return found;
 }
 const HandbookChangePost = mongoose.models.HandbookChangePost

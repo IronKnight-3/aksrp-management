@@ -2,7 +2,7 @@ const GuildConfig = require('../models/GuildConfig');
 
 // This module is the replacement for every hardcoded role/channel ID that
 // used to live scattered across command files. Every permission check and
-// every log-channel lookup goes through here now — nothing falls back to
+// every log-channel lookup goes through here now - nothing falls back to
 // a hardcoded default anymore. If a server hasn't run /config yet, these
 // come back empty and the relevant commands/features simply won't work
 // until an admin configures them (see denyMissingRole's "no role
@@ -10,17 +10,17 @@ const GuildConfig = require('../models/GuildConfig');
 // log call site).
 //
 // Cached in-memory per guild (short TTL) since this gets read on nearly
-// every single command invocation and every log send — hitting Mongo that
+// every single command invocation and every log send - hitting Mongo that
 // often would add real latency to every interaction. Cache is invalidated
 // immediately whenever /config actually changes something, so there's
 // never a stale-permission window after an admin updates a role.
 
-const CACHE_TTL_MS = 60 * 1000; // 1 minute — short enough that even a missed
+const CACHE_TTL_MS = 60 * 1000; // 1 minute - short enough that even a missed
                                  // invalidation self-heals fast
 const cache = new Map(); // guildId -> { data, fetchedAt }
 
 function emptyConfig(guildId) {
-  // No /config command in this build — every server gets these exact
+  // No /config command in this build - every server gets these exact
   // fixed defaults (the same role/channel IDs this bot originally shipped
   // hardcoded with), so it works out of the box with zero setup, using
   // your existing .env for anything that used to be an env var (ER:LC key,
@@ -32,7 +32,7 @@ function emptyConfig(guildId) {
       moderationRoles: ['1459609014865236030', '1482023429719724225'],
       highModRoles: ['1482018691439923374', '1482018254158565416', '1482018777347395766', '1482023429719724225', '1482145804440305785'],
       // Originally a "this role or higher" position check rather than a
-      // fixed list — simplified to an exact-role list here, which is a
+      // fixed list - simplified to an exact-role list here, which is a
       // more predictable (if slightly less flexible) default.
       erlcStaffRoles: ['1482035269480747250'],
       erlcSeniorStaffRoles: ['1482023429719724225']
@@ -164,7 +164,7 @@ async function setChannel(guildId, key, channelId, updatedBy) {
 }
 
 /**
- * Returns the effective field values for a template key — configured
+ * Returns the effective field values for a template key - configured
  * overrides merged over the hardcoded defaults from utils/templates.js,
  * field by field, so a guild that only customized one field still gets
  * defaults for the rest.

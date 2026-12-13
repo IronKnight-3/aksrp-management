@@ -18,7 +18,7 @@ const mongoose = require('mongoose');
 const { denyMissingRole } = require('../utils/permissions');
 const Partnership = require('../models/Partnership');
 
-// Just drop banner image URLs in here — leave either one as an empty string
+// Just drop banner image URLs in here - leave either one as an empty string
 // to skip that banner entirely.
 const UPPER_BANNER_URL = 'https://cdn.discordapp.com/attachments/1459609025254527205/1576574949106258130/Arkansas-pship.png?ex=6b0d6b57&is=6b0c19d7&hm=54264318de3f89f264bce082a29be9d953fa209e2f49ece712721e51fb2edae3&';
 const LOWER_BANNER_URL = 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c';
@@ -34,7 +34,7 @@ const TERMINATE_BUTTON_PREFIX = 'partnership_terminate_';
 
 // Shared builder so the modal-submit handler (below) and index.js's own
 // 'pm_' handling both produce an identical Components V2 layout. Two
-// MediaGallery blocks — one before the text, one after — give an upper
+// MediaGallery blocks - one before the text, one after - give an upper
 // and lower banner around the partnership details, since a Container has
 // no single "image" field the way an Embed does.
 function buildPartnershipContainer({ partnershipId, managerMention, repId, serverName, adText, repRoleId, inviteLink }) {

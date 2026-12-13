@@ -48,7 +48,7 @@ module.exports = {
       const lines = punishments.map(p => {
         const statusNote = p.status === 'cleared' ? ' *(cleared)*' : p.status === 'pending' ? ' *(pending)*' : p.status === 'denied' ? ' *(denied)*' : '';
         const unix = Math.floor(p.timestamp.getTime() / 1000);
-        return `**${typeLabels[p.type] || p.type}**${statusNote} — \`${p.punishmentId}\`\n` +
+        return `**${typeLabels[p.type] || p.type}**${statusNote} - \`${p.punishmentId}\`\n` +
                `<t:${unix}:f> · Logged by ${p.loggedByUsername} · ${p.reason}`;
       });
       container.addTextDisplayComponents(

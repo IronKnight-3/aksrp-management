@@ -1,12 +1,12 @@
 // Defensive scam/phishing link detector. Nothing in this file helps build
-// or run an attack — it's a blocklist + a couple of heuristics used purely
+// or run an attack - it's a blocklist + a couple of heuristics used purely
 // to catch and stop the "free Nitro" / fake Steam trade / IP-logger links
 // that get spammed or DM-mentioned around Discord, plus lookalike-domain
 // (punycode) phishing.
 
 const URL_REGEX = /(https?:\/\/[^\s<>"'\)]+)/gi;
 
-// Domains that are essentially never legitimate in a Discord chat message —
+// Domains that are essentially never legitimate in a Discord chat message -
 // dedicated phishing kits, IP loggers/grabbers disguised as image or "proof"
 // links, or well-documented fake Discord Nitro / Steam trade domains.
 // Matched against the hostname only (not path/query), including subdomains.
@@ -27,7 +27,7 @@ const BLOCKLISTED_DOMAINS = [
   'steamcommunity.ru', 'steamcomunnity.com', 'steampowereds.com'
 ];
 
-// Substrings anywhere in the hostname — catches variants/subdomains of the
+// Substrings anywhere in the hostname - catches variants/subdomains of the
 // scam patterns above without needing to enumerate every single one.
 const BLOCKLISTED_HOST_SUBSTRINGS = [
   'discord-nitro', 'discordnitro', 'freenitro', 'nitro-gift',
@@ -35,7 +35,7 @@ const BLOCKLISTED_HOST_SUBSTRINGS = [
 ];
 
 // URL shorteners aren't malicious on their own, but paired with common
-// scam-bait phrasing they're a strong signal — the shortener exists to
+// scam-bait phrasing they're a strong signal - the shortener exists to
 // hide the real destination from casual link-checking.
 const SHORTENER_DOMAINS = [
   'bit.ly', 'tinyurl.com', 'cutt.ly', 'rebrand.ly', 'is.gd', 't.co',
@@ -75,14 +75,14 @@ function detectScamLink(content) {
     if (!host) continue;
 
     // Punycode / homograph domains (xn--) are almost never legitimate in a
-    // casual Discord message — this is the classic lookalike-domain trick
+    // casual Discord message - this is the classic lookalike-domain trick
     // (e.g. a Cyrillic "a" swapped into "discord.com").
     if (host.includes('xn--')) {
       return {
         matched: true,
         url,
         host,
-        reason: `Link uses a punycode/homograph domain (\`${host}\`) — a common lookalike-domain phishing trick.`
+        reason: `Link uses a punycode/homograph domain (\`${host}\`) - a common lookalike-domain phishing trick.`
       };
     }
 

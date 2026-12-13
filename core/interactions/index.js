@@ -161,7 +161,7 @@ client.on('interactionCreate', async (interaction) => {
       } catch (err) {
         console.error(`Command execution fault /${interaction.commandName}:`, err);
         // 10062 = the command took >3s to first reply/defer, so Discord
-        // expired the interaction token — there is nothing left to reply
+        // expired the interaction token - there is nothing left to reply
         // to. Fix that command to deferReply() before any slow await.
         if (err?.code === 10062) {
           console.error(`[interactions] /${interaction.commandName} missed the 3s first-response window (Unknown interaction). Add await interaction.deferReply(...) at the top of its execute().`);

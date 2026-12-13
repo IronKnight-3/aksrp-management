@@ -4,7 +4,7 @@ const { denyMissingPermission } = require('../utils/permissions');
 const botState = require('../utils/botState');
 const botControl = require('../utils/botControl');
 
-// Raid mode used to be a separate /raid-mode command — it lives here now
+// Raid mode used to be a separate /raid-mode command - it lives here now
 // (/lockdown action:raid_enable / raid_disable / status). The old
 // commands/raid-mode.js file should be deleted on the server.
 const RAID_MODE_ROLE_ID = '1482023429719724225';
@@ -42,7 +42,7 @@ async function performLockdown(guild, action) {
         deny: overwrite.deny.bitfield.toString()
       }));
 
-      // $setOnInsert: NEVER overwrite an existing snapshot — it holds the
+      // $setOnInsert: NEVER overwrite an existing snapshot - it holds the
       // channel's original pre-lock permissions. Re-locking while a
       // leftover snapshot exists must not replace the true backup with
       // the already-locked state.
@@ -120,8 +120,8 @@ module.exports = {
         .addChoices(
           { name: 'Lock', value: 'lock' },
           { name: 'Unlock / Restore State', value: 'unlock' },
-          { name: 'Raid Mode — Enable', value: 'raid_enable' },
-          { name: 'Raid Mode — Disable', value: 'raid_disable' },
+          { name: 'Raid Mode - Enable', value: 'raid_enable' },
+          { name: 'Raid Mode - Disable', value: 'raid_disable' },
           { name: 'Status', value: 'status' }
         )
     )

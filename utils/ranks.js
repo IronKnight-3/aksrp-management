@@ -1,10 +1,10 @@
-// WDCRP staff rank structure — single source of truth for /promote.
+// WDCRP staff rank structure - single source of truth for /promote.
 //
 // RANKS is ordered highest -> lowest exactly as specced. `index` is that
 // position and is what every hierarchy comparison in this file (and in
 // commands/promote.js) is based on. We deliberately do NOT use Discord's
 // live role.position for this (the way a few older commands like nick.js /
-// role.js do for their own simpler "role or higher" checks) — this ladder
+// role.js do for their own simpler "role or higher" checks) - this ladder
 // has specific branching promotion rules (teams, the High Rank badge, the
 // cooldown cutoff) that only make sense against this explicit list, and it
 // keeps working correctly even if someone drags roles around in Server
@@ -20,7 +20,7 @@ const TEAM_TAGS = {
   moderation: '1459609014475166025'       // Moderation Team
 };
 
-// High Rank Role — not a promotable rank on its own. It's a badge kept on
+// High Rank Role - not a promotable rank on its own. It's a badge kept on
 // everyone whose rank is Trial Internal Affairs or higher (i.e. anything
 // above the Administration Team). Managed automatically by promote.js.
 const HIGH_RANK_ROLE_ID = '1482033963781325002';
@@ -29,7 +29,7 @@ const HIGH_RANK_ROLE_ID = '1482033963781325002';
 const OWNERS_ROLE_ID = '1482145804440305785';
 
 // The entry point new/roleless staff enter the automatic-promotion system
-// at (see getAutoPromotionTarget below) — there's no "Trainee" rank in the
+// at (see getAutoPromotionTarget below) - there's no "Trainee" rank in the
 // managed ladder, so anyone holding none of these roles at all starts here.
 const MODERATION_ENTRY_ROLE_ID = '1482028541037252692'; // Junior Moderator
 
@@ -81,7 +81,7 @@ const PROMOTE_COMMAND_GATE_INDEX = RANKS.find(r => r.id === TEAM_TAGS.management
 const COOLDOWN_OVERRIDE_INDEX = RANKS.find(r => r.id === TEAM_TAGS.ownership).index;
 
 // Every role ID this system manages (team tags + individual ranks),
-// excluding the High Rank badge — that one is explicitly exempt from the
+// excluding the High Rank badge - that one is explicitly exempt from the
 // "strip old team roles" step on a cross-team promotion.
 const ALL_MANAGED_ROLE_IDS = RANKS.map(r => r.id);
 
@@ -96,7 +96,7 @@ const TAG_ROLE_IDS = new Set(Object.values(TEAM_TAGS));
 // The ceiling for the automatic shift-quota promotion system: it can carry
 // someone up through Moderation -> Administration -> Internal Affairs ->
 // Management, but never automatically hands out an Ownership/Directive
-// Team rank (Assistant Director and up) — reaching Community Management
+// Team rank (Assistant Director and up) - reaching Community Management
 // (the top of the Management ladder) is as far as it goes on its own.
 // Anything past that is always a deliberate, handpicked /promote.
 const AUTO_PROMOTABLE_TEAMS = new Set(['moderation', 'administration', 'internal_affairs', 'management']);
@@ -106,11 +106,11 @@ const AUTO_PROMOTABLE_TEAMS = new Set(['moderation', 'administration', 'internal
  * tag sits one step more senior than every specific rank under it (e.g.
  * Management Team is more senior than Community Management), so this is
  * the right metric for "what's the highest privilege level this person
- * effectively holds" — used for the /promote command gate (Management
+ * effectively holds" - used for the /promote command gate (Management
  * Team role or higher) and for capping what a promoter is allowed to hand
  * out (nothing above their own level).
  *
- * NOT the right metric for "what is this person's specific title" — for
+ * NOT the right metric for "what is this person's specific title" - for
  * that (comparing a target's current rank, walking the automatic-promotion
  * ladder, labeling "Old Rank" in the announcement), use getMemberRank
  * instead. A regular team member holds both their team's tag AND their
@@ -127,13 +127,13 @@ function getMemberSeniority(member) {
 }
 
 /**
- * A member's specific current title — the most senior NON-tag rank they
+ * A member's specific current title - the most senior NON-tag rank they
  * hold, e.g. "Community Management" rather than the "Management Team" tag
  * that's also assigned to them. Falls back to the most senior tag only if
- * they hold no specific rank at all (a rare/manual edge case — a bare team
+ * they hold no specific rank at all (a rare/manual edge case - a bare team
  * tag with no titled rank underneath it).
  *
- * This — not getMemberSeniority — is what /promote's "already holds this
+ * This - not getMemberSeniority - is what /promote's "already holds this
  * rank or higher" check and the automatic-promotion ladder walk are based
  * on; using the tag-inclusive version there would make every promotion
  * inside a team look like it's targeting "the team tag's rank or below",
@@ -169,7 +169,7 @@ function getMemberManagedRoleIds(member) {
 function searchRanks(query) {
   const q = (query || '').toLowerCase();
   // Team tags (Management Team, Administration Team, etc.) aren't
-  // selectable promotion targets — they're assigned/removed automatically
+  // selectable promotion targets - they're assigned/removed automatically
   // alongside a person's specific rank (see computeFinalRoleIds), never
   // chosen directly.
   return RANKS.filter(r => !TAG_ROLE_IDS.has(r.id) && r.name.toLowerCase().includes(q)).slice(0, 25);
@@ -180,7 +180,7 @@ function searchRanks(query) {
  * system (see utils/autoPromotion.js).
  *
  *  - Someone holding none of these managed roles at all enters at the
- *    bottom of the Moderation Team ladder (Junior Moderator) — that's the
+ *    bottom of the Moderation Team ladder (Junior Moderator) - that's the
  *    designated entry team for new staff (there's no separate "Trainee"
  *    rank in this ladder).
  *  - Within a team's own ladder (e.g. Junior Moderator -> Moderator ->
@@ -188,7 +188,7 @@ function searchRanks(query) {
  *  - Reaching the TOP of a ladder (Head Moderator, Head Administrator,
  *    Senior Internal Affairs) automatically crosses into the entry-level
  *    rank of the next team up (e.g. Head Moderator -> Junior
- *    Administrator, Head Administrator -> Trial Internal Affairs) — the
+ *    Administrator, Head Administrator -> Trial Internal Affairs) - the
  *    bare team-tag roles in between are skipped over since they aren't
  *    real promotable titles on their own.
  *  - Management is the CEILING for automatic promotion: it can carry
@@ -207,7 +207,7 @@ function getAutoPromotionTarget(currentRank) {
 
   for (let i = currentRank.index - 1; i >= 0; i--) {
     const candidate = RANKS[i];
-    if (candidate.id === OWNERS_ROLE_ID) return null; // never automatic — ladder ends here
+    if (candidate.id === OWNERS_ROLE_ID) return null; // never automatic - ladder ends here
     if (TAG_ROLE_IDS.has(candidate.id)) continue; // bare team tags aren't a promotion target
     if (!AUTO_PROMOTABLE_TEAMS.has(candidate.team)) return null; // Ownership/Directive Team+ is handpicked only
     return candidate;
@@ -245,18 +245,18 @@ function isTeamTag(roleId) {
 }
 
 // Only members holding this role are eligible to be promoted at all via
-// /promote — the same "staff" role /shift and the ER:LC rank sync gate on
+// /promote - the same "staff" role /shift and the ER:LC rank sync gate on
 // (utils/shifts.js's SHIFT_ELIGIBLE_ROLE_ID). Someone without it isn't
 // considered active/onboarded staff yet, regardless of what rank roles
 // they might otherwise hold.
 const PROMOTABLE_STAFF_ROLE_ID = '1459609014865236034';
 
 /**
- * The role set a member should hold after VOIDING a promotion — i.e.
+ * The role set a member should hold after VOIDING a promotion - i.e.
  * reverting back to whatever their rank was before it. Deliberately
  * different from computeFinalRoleIds: a promotion always keeps the High
  * Rank badge once earned (per spec), but voiding one has to be able to
- * take it back — if oldRank no longer qualifies for it, it comes off. So
+ * take it back - if oldRank no longer qualifies for it, it comes off. So
  * this strips every managed role unconditionally (including High Rank)
  * and only re-adds what oldRank itself calls for.
  *

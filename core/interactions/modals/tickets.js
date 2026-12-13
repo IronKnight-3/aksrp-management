@@ -1,5 +1,5 @@
 // Modal handlers: ticket system.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -54,13 +54,13 @@ module.exports = [
       } catch (err) {
         console.error('[Tickets] Failed to read modal fields:', err);
         return interaction.editReply({
-          components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent('<a:xmark:1482372774684000306> Something went wrong reading your answers — try again.'))],
+          components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent('<a:xmark:1482372774684000306> Something went wrong reading your answers - try again.'))],
           flags: MessageFlags.IsComponentsV2
         });
       }
 
       // Loading state while the channel/overwrites/opening message get set
-      // up — this same message gets edited to the final result below.
+      // up - this same message gets edited to the final result below.
       await interaction.editReply({
         components: [new ContainerBuilder().addTextDisplayComponents(
           new TextDisplayBuilder().setContent('<a:loading:1515849182207017020> Creating ticket channel...')

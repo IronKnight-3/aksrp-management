@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 // A single shift session, or a manual admin time adjustment.
 //
 // Weekly quota totals are computed by summing durationMs across every
-// Shift document whose startedAt falls in the target week — including
+// Shift document whose startedAt falls in the target week - including
 // negative durationMs for admin "remove time" adjustments, so everything
 // stays in one collection with one simple query instead of a separate
 // ledger.
@@ -31,7 +31,7 @@ const shiftSchema = new mongoose.Schema({
   // directly and never derived from timestamps.
   durationMs: { type: Number, default: 0 },
 
-  // Where this record came from — lets /shift admin and reports tell real
+  // Where this record came from - lets /shift admin and reports tell real
   // sessions apart from manual corrections.
   source: { type: String, enum: ['discord', 'ingame', 'admin_add', 'admin_remove', 'admin_force_end'], default: 'discord' },
 
@@ -44,7 +44,7 @@ const shiftSchema = new mongoose.Schema({
   adjustedBy: { type: String, default: null },
   adjustedReason: { type: String, default: null },
 
-  // The message posted in the shift log channel for this session — kept so
+  // The message posted in the shift log channel for this session - kept so
   // transitions (break/resume/end) can edit the same message instead of
   // spamming a new one per action.
   logMessageId: { type: String, default: null },
@@ -52,7 +52,7 @@ const shiftSchema = new mongoose.Schema({
 
   // Consecutive ER:LC player-list polls (~15s apart) this person hasn't
   // been seen online in, while still clocked in. Reset to 0 the moment
-  // they're seen again — only once this crosses a threshold do we treat
+  // they're seen again - only once this crosses a threshold do we treat
   // them as having actually left rather than a transient poll hiccup.
   offlineStrikes: { type: Number, default: 0 }
 });

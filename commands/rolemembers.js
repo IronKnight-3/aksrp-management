@@ -62,14 +62,14 @@ module.exports = {
     const targetRole = interaction.options.getRole('role');
 
     try {
-      // guild.members.fetch() has no `role` filter option — passing one is
+      // guild.members.fetch() has no `role` filter option - passing one is
       // silently ignored and just returns every member in the server. Fetch
       // everyone into cache, then filter down to actual role holders.
       await guild.members.fetch();
       const members = guild.members.cache.filter(m => m.roles.cache.has(targetRole.id));
       if (!members.size) return interaction.editReply({ content: '<a:xmark:1482372774684000306> No members found holding that role.' });
 
-      // Real mentions instead of "username (id)" text — renders as an actual
+      // Real mentions instead of "username (id)" text - renders as an actual
       // pingable reference to each member.
       const roster = members.map(m => `• <@${m.id}>`);
 

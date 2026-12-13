@@ -3,7 +3,7 @@
 // ER:LC rejects /v2/server/command calls from IPs that aren't allowlisted
 // for the server key ("You are not authorized to perform this action on
 // this server"). The bot's IP is the allowlisted one (that's why the bot's
-// own :kick/:ban work), while the dashboard API runs on a different host —
+// own :kick/:ban work), while the dashboard API runs on a different host -
 // so the API writes commands to the shared ErlcCommandQueue collection and
 // this poller executes them via utils/erlc.sendCommand, writing the result
 // back for the API to pick up. Started from core/timers.js.

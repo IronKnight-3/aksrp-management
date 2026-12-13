@@ -37,7 +37,7 @@ module.exports = [
           }).catch(() => null);
         }
       }
-      return interaction.editReply({ content: _peek?.type === 'other' ? 'Report dismissed — the reporter has been DMed.' : 'Appeal denied — the appellant has been DMed.' });
+      return interaction.editReply({ content: _peek?.type === 'other' ? 'Report dismissed - the reporter has been DMed.' : 'Appeal denied - the appellant has been DMed.' });
     }
   },
   {
@@ -64,7 +64,7 @@ module.exports = [
         const raw = interaction.fields.getTextInputValue('punishment_duration') || '';
         if (String(raw).trim()) {
           const parsed = parseDuration(String(raw).trim());
-          if (!parsed?.ok) return interaction.editReply({ content: `Invalid timeout duration: ${parsed?.error || 'use e.g. 2h, 1d, 7d.'} Nothing was applied — press Action Report again.` });
+          if (!parsed?.ok) return interaction.editReply({ content: `Invalid timeout duration: ${parsed?.error || 'use e.g. 2h, 1d, 7d.'} Nothing was applied - press Action Report again.` });
           const ms = parsed.ms ?? parsed.durationMs ?? parsed.value;
           if (ms && Number.isFinite(ms)) durationMs = ms;
         }
@@ -84,7 +84,7 @@ module.exports = [
           }).catch(() => null);
         }
       }
-      return interaction.editReply({ content: `Report actioned — ${result.effects?.join(', ') || 'punishment applied'}. The reporter has been DMed.` });
+      return interaction.editReply({ content: `Report actioned - ${result.effects?.join(', ') || 'punishment applied'}. The reporter has been DMed.` });
     }
   },
 ];

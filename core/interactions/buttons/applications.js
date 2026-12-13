@@ -110,8 +110,8 @@ module.exports = [
       if (doc.ticketChannelId) return interaction.editReply(`An application ticket already exists: <#${doc.ticketChannelId}>.`);
       const applicant = await interaction.guild.members.fetch(doc.applicantId).catch(() => null);
       if (!applicant) return interaction.editReply('The applicant has left the server; I cannot open a shared ticket.');
-      const opened = await tickets.openTicket(interaction.guild, applicant, 'highrank', { description: `Application review — ${applications.TYPES[doc.type].label}` }, {
-        bypassLimits: true, restrictedOpener: true, ticketPurpose: `Application review — ${applications.TYPES[doc.type].label}`, extraViewerIds: [interaction.user.id]
+      const opened = await tickets.openTicket(interaction.guild, applicant, 'highrank', { description: `Application review - ${applications.TYPES[doc.type].label}` }, {
+        bypassLimits: true, restrictedOpener: true, ticketPurpose: `Application review - ${applications.TYPES[doc.type].label}`, extraViewerIds: [interaction.user.id]
       });
       if (!opened.ok) return interaction.editReply(opened.error);
       const claimed = await tickets.claimTicket(interaction.guild, opened.ticket._id, interaction.user.id);

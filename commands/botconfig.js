@@ -36,7 +36,7 @@ module.exports = {
 
     // Acknowledge IMMEDIATELY: Discord kills the interaction token after
     // 3s (10062 Unknown interaction). The identity branch awaits a REST
-    // call (setNickname) before replying — on a slow/flaky network that
+    // call (setNickname) before replying - on a slow/flaky network that
     // reply lands after expiry. Deferring first buys unlimited time;
     // everything below edits this deferred reply instead of replying.
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -51,7 +51,7 @@ module.exports = {
       if (typeStr === 'rotating') {
         botState.rotatingPresenceEnabled = true;
         container.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(`### Presence Configuration Updated\nAutomatic status rotation resumed — it'll pick up on its next 5-minute cycle.`)
+          new TextDisplayBuilder().setContent(`### Presence Configuration Updated\nAutomatic status rotation resumed - it'll pick up on its next 5-minute cycle.`)
         );
         return interaction.editReply({ components: [container], flags: MessageFlags.IsComponentsV2 });
       }
@@ -66,7 +66,7 @@ module.exports = {
       if (typeStr === 'competing') activityType = ActivityType.Competing;
 
       // A manual status should stick until staff explicitly resume rotation
-      // — otherwise the automatic 5-minute rotation would silently
+      // - otherwise the automatic 5-minute rotation would silently
       // overwrite it on its next tick.
       botState.rotatingPresenceEnabled = false;
       interaction.client.user.setActivity(text, { type: activityType });

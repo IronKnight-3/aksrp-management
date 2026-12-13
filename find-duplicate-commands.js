@@ -17,13 +17,13 @@ for (const file of files) {
   try {
     delete require.cache[require.resolve(filePath)];
     const command = require(filePath);
-    if (!command?.data?.name) continue; // not a registrable command (helper module) — skipped, same as index.js
+    if (!command?.data?.name) continue; // not a registrable command (helper module) - skipped, same as index.js
     total++;
     const name = command.data.name;
     if (!names.has(name)) names.set(name, []);
     names.get(name).push(file);
   } catch (err) {
-    console.log(`  [SKIPPED — threw on require] ${file}: ${err.message}`);
+    console.log(`  [SKIPPED - threw on require] ${file}: ${err.message}`);
   }
 }
 
@@ -58,7 +58,7 @@ for (const [name, sources] of names) {
 }
 
 if (!foundDuplicate) {
-  console.log('No duplicate names found — the registration failure must be coming from something else. Paste this full output back for a closer look.');
+  console.log('No duplicate names found - the registration failure must be coming from something else. Paste this full output back for a closer look.');
 } else {
   console.log('\nFix: delete or rename the extra/legacy file above so only one source defines that command name, then restart the bot.');
 }

@@ -52,14 +52,14 @@ module.exports = [
         request.status = 'pending';
         request.reviewerId = null;
         await request.save();
-        await editApprovalMessage(interaction.guild, request, 'Still pending — approval failed; please retry after resolving the issue.', { disabled: false });
+        await editApprovalMessage(interaction.guild, request, 'Still pending - approval failed; please retry after resolving the issue.', { disabled: false });
         return interaction.editReply(`The termination could not be applied: ${result.error}`);
       }
 
       request.status = 'approved';
       request.caseNumber = result.doc.caseNumber;
       await request.save();
-      await editApprovalMessage(interaction.guild, request, `Approved — infraction case #${result.doc.caseNumber}.`);
+      await editApprovalMessage(interaction.guild, request, `Approved - infraction case #${result.doc.caseNumber}.`);
       return interaction.editReply(`Termination approved and issued as Case #${result.doc.caseNumber}.`);
     }
   },

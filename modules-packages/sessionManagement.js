@@ -418,7 +418,7 @@ async function resolveErlcKey(guildId) {
 
 async function fetchErlcServerData(guildId) {
   const key = await resolveErlcKey(guildId);
-  if (!key) throw new Error('No ER:LC API key configured — set ERLC_API_KEY in the bot env or run /config settings-set key:"ER:LC API Key".');
+  if (!key) throw new Error('No ER:LC API key configured - set ERLC_API_KEY in the bot env or run /config settings-set key:"ER:LC API Key".');
   const res = await fetch('https://api.erlc.gg/v2/server?Players=true&Staff=true&Queue=true', {
     method: 'GET',
     headers: {
@@ -686,7 +686,7 @@ async function sanitizeBannerComponents(components, guild) {
         for (const item of comp.items) {
           const url = item?.media?.url || item?.url;
           if (url && await isUsableBannerUrl(url)) { items.push(item); continue; }
-          // Signed CDN URLs expire — heal from the banner channel (fresh
+          // Signed CDN URLs expire - heal from the banner channel (fresh
           // attachment URL by filename) instead of dropping the banner.
           if (url && guild) {
             const healed = await resolveBannerUrl(url, guild).catch(() => null);
@@ -863,7 +863,7 @@ async function createOrReplacePanel(client, guild, logger, statusOverride = unde
 }
 
 // Panels from previous deployments/hosts aren't in the panel record, so
-// nothing ever edits or deletes them — they linger banner-less duplicates.
+// nothing ever edits or deletes them - they linger banner-less duplicates.
 // On each fresh panel creation, delete other bot-authored messages in the
 // sessions channel that look like the live panel (stat buttons + title).
 async function cleanupOrphanPanels(channel, keepMessageId, logger) {
@@ -1277,7 +1277,7 @@ const moduleDef = {
       ctx.logger.warn('Session management disabled: sessionsChannelId is not set.');
       return false;
     }
-    // ER:LC key resolves per-guild at fetch time (env or /config DB) —
+    // ER:LC key resolves per-guild at fetch time (env or /config DB) -
     // a missing env key must not disable the whole module (that also
     // stops /session from registering entirely).
     if (config.storageMode === 'mongo' && mongoose.connection.readyState !== 1) {

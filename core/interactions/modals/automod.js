@@ -1,5 +1,5 @@
 // Modal handlers: automod review.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -61,7 +61,7 @@ module.exports = [
         });
 
         // This modal was opened from an ephemeral select-menu message, not the
-        // original alert panel directly — fetch and edit the actual panel
+        // original alert panel directly - fetch and edit the actual panel
         // message (in the automod log channel) using its stored ID.
         const { MOD_LOG_CHANNEL_ID: AUTOMOD_LOG_CHANNEL_ID } = require('../../../utils/automod');
         const logChannel = await interaction.guild.channels.fetch(AUTOMOD_LOG_CHANNEL_ID).catch(() => null);
@@ -70,7 +70,7 @@ module.exports = [
           await alertMessage.edit({ components: [updatedContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
         }
 
-        // Log to the mod-log channel regardless of outcome — same reasoning
+        // Log to the mod-log channel regardless of outcome - same reasoning
         // as the plain-approve handler above: a failed action shouldn't
         // vanish silently.
         await logAutomodApproval(interaction.guild, {

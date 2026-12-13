@@ -59,7 +59,7 @@ try {
   setTimeout(runAppealVision, 20000);
   setInterval(runAppealVision, 30000);
 } catch {}
-// Teleport/exploit detection: per-minute position samples — blatant
+// Teleport/exploit detection: per-minute position samples - blatant
 // jumps after standing still alert the watchdog channel for review.
 try {
   const { pollTeleportWatch } = require('../utils/teleportWatch');
@@ -217,7 +217,7 @@ setInterval(async () => {
 }, 15000);
 
 // ── ERLC punishment tracking poll ───────────────────────────────────────────
-// Iterates every guild the bot is in (not a single hardcoded GUILD_ID) —
+// Iterates every guild the bot is in (not a single hardcoded GUILD_ID) -
 // pollErlcActivity() no-ops gracefully per-guild if that guild hasn't
 // configured an ER:LC API key yet.
 setInterval(async () => {
@@ -227,7 +227,7 @@ setInterval(async () => {
         console.error(`[ERLC Poll] fault for ${guild.name}:`, err);
       });
 
-      // Uses whatever player list is currently cached — on a failed poll this
+      // Uses whatever player list is currently cached - on a failed poll this
       // stays as the last known-good list, which is exactly the safe behavior
       // here (never auto-end a shift because the API had a hiccup).
       await shifts.checkForOfflineShiftEnds(guild, erlcPunishments.getCachedOnlinePlayers(guild.id)).catch(err => {
@@ -241,7 +241,7 @@ setInterval(async () => {
 
 // ── Automatic staff request poll ────────────────────────────────────────────
 // Every minute, checks each guild's pending (unclaimed) mod-call count and
-// tracks how long it's stayed at/above the threshold — see
+// tracks how long it's stayed at/above the threshold - see
 // utils/staffRequest.js's checkAutoStaffRequest for the actual 5-minute
 // sustained / 15-minute cooldown rules. Skips guilds without an ER:LC API
 // key configured (checkAutoStaffRequest no-ops on err.notConfigured).
@@ -312,7 +312,7 @@ setInterval(syncTicketPanels, 60000);
 // Runs every 10 minutes; only actually does anything once a week has fully
 // rolled over (Monday 00:00 UTC) and that week hasn't already been posted
 // (tracked via ShiftWeekLog so a restart never double-posts). Backfills up
-// to 4 missed weeks if the bot was offline across a rollover, then stops —
+// to 4 missed weeks if the bot was offline across a rollover, then stops -
 // older gaps are assumed intentional/stale rather than worth surfacing now.
 setInterval(async () => {
   try {
@@ -336,7 +336,7 @@ setInterval(async () => {
     let backfillsLeft = 4;
 
     // Collected in encounter order (newest-uncounted-week first, per the
-    // backfill walk below) then processed oldest-first afterwards — see
+    // backfill walk below) then processed oldest-first afterwards - see
     // the automatic-promotion pass after this loop for why the order flip
     // matters there.
     const weeksProcessed = [];
@@ -348,7 +348,7 @@ setInterval(async () => {
       const weekKey = shifts.getWeekKey(prevWeekStart);
 
       const alreadyPosted = await ShiftWeekLog.findOne({ guildId: guild.id, weekKey });
-      if (alreadyPosted) break; // caught up — nothing older is missing either, by induction
+      if (alreadyPosted) break; // caught up - nothing older is missing either, by induction
 
       await guild.members.fetch();
       const eligibleMembers = new Map();
@@ -366,12 +366,12 @@ setInterval(async () => {
         const isTrainer = member.roles.cache.has(shifts.TRAINER_ROLE_ID);
         const onLOA = await loa.hasApprovedLOAOverlappingWeek(guild.id, member.id, prevWeekStart, prevWeekEnd);
         if (onLOA) {
-          exemptLines.push(`${loa.LOA_EMOJI} <@${member.id}> — on approved LOA; exempt from all weekly quotas and automatic infractions`);
+          exemptLines.push(`${loa.LOA_EMOJI} <@${member.id}> - on approved LOA; exempt from all weekly quotas and automatic infractions`);
           memberResults.push({ member, onLOA: true, isTrainer, requiredMs: quotaCfg.weeklyQuotaMs, requiredTrainings: quotaCfg.trainerWeeklyQuota });
           continue;
         }
         if (quotaCfg.exemptUserIds.has(member.id)) {
-          exemptLines.push(`<:shield1:1515840442023805089> <@${member.id}> — exempt from automatic quota infractions (set by Ownership in the dashboard)`);
+          exemptLines.push(`<:shield1:1515840442023805089> <@${member.id}> - exempt from automatic quota infractions (set by Ownership in the dashboard)`);
           memberResults.push({ member, onLOA: true, isTrainer, exempt: true, requiredMs: quotaCfg.weeklyQuotaMs, requiredTrainings: quotaCfg.trainerWeeklyQuota });
           continue;
         }
@@ -382,7 +382,7 @@ setInterval(async () => {
         const metShiftQuota = totalMs >= quotaCfg.weeklyQuotaMs;
         const metTrainingQuota = !isTrainer || trainingCount >= quotaCfg.trainerWeeklyQuota;
         const metQuota = metShiftQuota && metTrainingQuota;
-        const line = `<@${member.id}> — shift **${shifts.formatDuration(totalMs)}/${shifts.formatDuration(quotaCfg.weeklyQuotaMs)}**` +
+        const line = `<@${member.id}> - shift **${shifts.formatDuration(totalMs)}/${shifts.formatDuration(quotaCfg.weeklyQuotaMs)}**` +
           (isTrainer ? ` · training **${trainingCount}/${quotaCfg.trainerWeeklyQuota}**` : '');
         if (metQuota) metLines.push(`<a:checkmark:1482036290022015014> ${line}`);
         else missedLines.push(`<a:xmark:1482372774684000306> ${line}`);
@@ -412,32 +412,32 @@ setInterval(async () => {
           .catch(err => console.error('Failed to post weekly shift quota summary:', err));
       }
 
-      // Personal weekly quota digest DM — current week only (backfilled
+      // Personal weekly quota digest DM - current week only (backfilled
       // weeks are stale news), skipped for LOA / dashboard-exempt staff.
       if (weekKey === targetWeekKey) {
         for (const r of memberResults) {
           if (r.onLOA || r.exempt) continue;
           const lines = [];
           lines.push(r.metShiftQuota
-            ? `<a:checkmark:1482036290022015014> Shift time: **${shifts.formatDuration(r.totalMs || 0)}/${shifts.formatDuration(r.requiredMs)}** — quota met`
-            : `<a:xmark:1482372774684000306> Shift time: **${shifts.formatDuration(r.totalMs || 0)}/${shifts.formatDuration(r.requiredMs)}** — quota missed`);
+            ? `<a:checkmark:1482036290022015014> Shift time: **${shifts.formatDuration(r.totalMs || 0)}/${shifts.formatDuration(r.requiredMs)}** - quota met`
+            : `<a:xmark:1482372774684000306> Shift time: **${shifts.formatDuration(r.totalMs || 0)}/${shifts.formatDuration(r.requiredMs)}** - quota missed`);
           if (r.isTrainer) lines.push(r.metTrainingQuota
-            ? `<a:checkmark:1482036290022015014> Trainings hosted: **${r.trainingCount}/${r.requiredTrainings}** — quota met`
-            : `<a:xmark:1482372774684000306> Trainings hosted: **${r.trainingCount}/${r.requiredTrainings}** — quota missed`);
+            ? `<a:checkmark:1482036290022015014> Trainings hosted: **${r.trainingCount}/${r.requiredTrainings}** - quota met`
+            : `<a:xmark:1482372774684000306> Trainings hosted: **${r.trainingCount}/${r.requiredTrainings}** - quota missed`);
           const digestContainer = new ContainerBuilder()
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
               r.metQuota
-                ? `### <:shield1:1515840442023805089> Weekly Quota — Complete\nWeek of <t:${Math.floor(prevWeekStart.getTime() / 1000)}:D>\n\n${lines.join('\n')}\n\nQuota met for this week — nice work. A fresh week starts today.`
-                : `### <:shield1:1515840442023805089> Weekly Quota — Missed\nWeek of <t:${Math.floor(prevWeekStart.getTime() / 1000)}:D>\n\n${lines.join('\n')}\n\nAn automatic quota infraction has been recorded against you for the week above (see your cases with \`/infractions\`). A fresh week starts today.`
+                ? `### <:shield1:1515840442023805089> Weekly Quota - Complete\nWeek of <t:${Math.floor(prevWeekStart.getTime() / 1000)}:D>\n\n${lines.join('\n')}\n\nQuota met for this week - nice work. A fresh week starts today.`
+                : `### <:shield1:1515840442023805089> Weekly Quota - Missed\nWeek of <t:${Math.floor(prevWeekStart.getTime() / 1000)}:D>\n\n${lines.join('\n')}\n\nAn automatic quota infraction has been recorded against you for the week above (see your cases with \`/infractions\`). A fresh week starts today.`
             ));
           await r.member.send({ components: [digestContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
         }
       }
 
       await ShiftWeekLog.create({ guildId: guild.id, weekKey }).catch(err => {
-        // If this fails we might re-post on the next tick — logged loudly
+        // If this fails we might re-post on the next tick - logged loudly
         // on purpose rather than silently retrying forever.
-        console.error(`Failed to record ShiftWeekLog for ${weekKey} — may re-post next tick:`, err);
+        console.error(`Failed to record ShiftWeekLog for ${weekKey} - may re-post next tick:`, err);
       });
 
       weeksProcessed.push({ weekKey, memberResults });
@@ -447,7 +447,7 @@ setInterval(async () => {
     // ── Automatic quota-based promotions ─────────────────────────────────
     // Must run oldest-week-first for consecutive-week streaks (the 2-week
     // rule for Internal Affairs/Management/Ownership ranks) to be counted
-    // correctly — the backfill walk above collects newest-first, so reverse
+    // correctly - the backfill walk above collects newest-first, so reverse
     // before handing off. See utils/autoPromotion.js for the actual rules.
     for (const { weekKey, memberResults } of weeksProcessed.reverse()) {
       const promotionResults = memberResults.filter(result => result.member.roles.cache.has(shifts.SHIFT_ELIGIBLE_ROLE_ID));
@@ -464,7 +464,7 @@ setInterval(async () => {
 // Checks every 30 minutes; once it's Monday past 03:00 UTC and this week
 // hasn't been backed up yet (tracked via AutoBackupLog so a restart or
 // multiple ticks never double-write), it takes one structural snapshot and
-// deletes the previous auto-backup — only ever one on disk at a time, to
+// deletes the previous auto-backup - only ever one on disk at a time, to
 // keep storage use flat instead of growing forever.
 setInterval(async () => {
   try {
@@ -487,7 +487,7 @@ setInterval(async () => {
       await alreadyDone.save();
     } else {
       await AutoBackupLog.create({ guildId: guild.id, dateKey: weekKey, filename }).catch(err => {
-        console.error(`Failed to record AutoBackupLog for week ${weekKey} — may re-run later today:`, err);
+        console.error(`Failed to record AutoBackupLog for week ${weekKey} - may re-run later today:`, err);
       });
     }
 
@@ -540,8 +540,8 @@ setInterval(async () => {
     for (const member of eligibleMembers) {
       const onLOA = await loa.hasApprovedLOAOverlappingWeek(guild.id, member.id, weekStart, weekEnd);
       if (onLOA) continue;
-      if (quotaCfg.exemptUserIds.has(member.id)) continue; // dashboard exemption — no reminder either
-      if (dmReminderOptOuts.has(member.id)) continue; // dashboard DM preference — reminders off
+      if (quotaCfg.exemptUserIds.has(member.id)) continue; // dashboard exemption - no reminder either
+      if (dmReminderOptOuts.has(member.id)) continue; // dashboard DM preference - reminders off
 
       const isTrainer = member.roles.cache.has(shifts.TRAINER_ROLE_ID);
       const totalMs = await shifts.getWeeklyTotalMs(guild.id, member.id, weekStart, weekEnd);
@@ -570,7 +570,7 @@ setInterval(async () => {
     }
 
     await ShiftReminderLog.create({ guildId: guild.id, weekKey, sentCount: remindersSent }).catch(err => {
-      console.error(`Failed to record ShiftReminderLog for week ${weekKey} — may re-send later today:`, err);
+      console.error(`Failed to record ShiftReminderLog for week ${weekKey} - may re-send later today:`, err);
     });
 
     console.log(`[Shift Reminder] Sent ${remindersSent} quota reminder DM(s) for week ${weekKey}.`);
@@ -582,7 +582,7 @@ setInterval(async () => {
 // ── Ticket auto-close (inactivity) ──────────────────────────────────────────
 // Checks every 30 minutes for open/claimed tickets with no activity in the
 // last 3 days and closes them automatically (transcript + DM offers still
-// happen exactly as they would for a manual close — see closeTicket).
+// happen exactly as they would for a manual close - see closeTicket).
 setInterval(async () => {
   try {
     if (mongoose.connection.readyState !== 1) return;
@@ -596,7 +596,7 @@ setInterval(async () => {
 
 // ── Ticket scheduled closes ──────────────────────────────────────────────────
 // Runs every 30 seconds (much tighter than the inactivity sweep above)
-// since /ticket closerequest delays can be as short as 1 minute — a 30-min
+// since /ticket closerequest delays can be as short as 1 minute - a 30-min
 // check interval would make short delays meaningless.
 setInterval(async () => {
   try {

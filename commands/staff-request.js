@@ -37,7 +37,7 @@ module.exports = {
 
     if (!outcome.ok) {
       const message = outcome.error === 'cooldown'
-        ? `> A staff request was already sent recently — try again <t:${Math.floor(outcome.retryAt.getTime() / 1000)}:R>.`
+        ? `> A staff request was already sent recently - try again <t:${Math.floor(outcome.retryAt.getTime() / 1000)}:R>.`
         : `> Couldn't send the staff request (\`${outcome.error}\`).`;
 
       return interaction.editReply({

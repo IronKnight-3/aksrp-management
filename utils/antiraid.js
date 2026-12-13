@@ -21,7 +21,7 @@ async function syncDashboardRaid(guildId) {
     } else if (!control.raidMode.active && control.raidMode.by && botState.raidMode.active) {
       botState.raidMode = { active: false, since: null, triggeredBy: null, reason: null };
     }
-  } catch { /* DB unreachable — in-memory state stands */ }
+  } catch { /* DB unreachable - in-memory state stands */ }
 }
 
 // How many joins within the window count as a raid.
@@ -104,7 +104,7 @@ async function trackJoinAndCheckRaid(member, { onRaidDetected }) {
 
 /**
  * Call this from guildMemberAdd for every join, after trackJoinAndCheckRaid.
- * Only takes action if raid mode is currently active — normal joins outside
+ * Only takes action if raid mode is currently active - normal joins outside
  * a raid are never penalized just for having a new account.
  */
 async function handleSuspiciousJoin(member, { quarantineMember }) {

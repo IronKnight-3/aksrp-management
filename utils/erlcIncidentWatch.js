@@ -57,7 +57,7 @@ async function checkGuild(guild) {
     if (!planned) {
       const channel = resolveSessionChannel(guild);
       if (channel) {
-        await channel.send(v2Payload(`## <:hazard:1516053028258451456> Session appears offline\nPlayer count dropped to ${players ?? 0} with no planned shutdown recorded. If the server was restarted manually, ignore this — the session thread will reopen when it's back.`)).catch(() => null);
+        await channel.send(v2Payload(`## <:hazard:1516053028258451456> Session appears offline\nPlayer count dropped to ${players ?? 0} with no planned shutdown recorded. If the server was restarted manually, ignore this - the session thread will reopen when it's back.`)).catch(() => null);
         console.warn('[ErlcIncidentWatch] unexpected offline detected in', guild.id);
       }
     }
@@ -67,12 +67,12 @@ async function checkGuild(guild) {
     if (channel) {
       try {
         const thread = await channel.threads.create({
-          name: `Session — ${new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
+          name: `Session - ${new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
           autoArchiveDuration: 1440,
           reason: 'ER:LC session back online',
         });
         const joinCode = info?.JoinKey || 'check the server listing';
-        await thread.send(v2Payload(`## <a:checkmark:1482036290022015014> Session is back online\n${players ?? '?'} players in-game · Join code: \`${joinCode}\` — GG, have fun and keep it clean!`)).catch(() => null);
+        await thread.send(v2Payload(`## <a:checkmark:1482036290022015014> Session is back online\n${players ?? '?'} players in-game · Join code: \`${joinCode}\` - GG, have fun and keep it clean!`)).catch(() => null);
       } catch (e) { console.error('[ErlcIncidentWatch] thread create failed:', e.message); }
     }
   }
@@ -89,7 +89,7 @@ async function tick() {
 }
 
 function start() {
-  if (!client) { console.warn('[ErlcIncidentWatch] discord client unavailable — incident watch disabled.'); return; }
+  if (!client) { console.warn('[ErlcIncidentWatch] discord client unavailable - incident watch disabled.'); return; }
   setInterval(tick, 30000);
   console.log('[ErlcIncidentWatch] started (30s polling).');
 }

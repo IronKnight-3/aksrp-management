@@ -5,7 +5,7 @@ const StaffTraining = require('../models/StaffTraining');
 // Recertification reminders. A member's recert falls due
 // settings.trainingRecertDays (default 90, Administration → Training
 // Requirements) after their last PASSED training. Daily sweep: anyone
-// due within 14 days (or overdue) gets one DM per last-pass date —
+// due within 14 days (or overdue) gets one DM per last-pass date -
 // deduped via RecertReminder rows keyed by (discordId, lastPassAt), so
 // passing a new training re-arms the reminder for the next cycle.
 const RecertReminder = mongoose.models.RecertReminder

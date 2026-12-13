@@ -4,7 +4,7 @@ const {
 } = require('discord.js');
 const { denyMissingRole } = require('../utils/permissions');
 
-// Members are processed in concurrent batches instead of one at a time —
+// Members are processed in concurrent batches instead of one at a time -
 // discord.js's REST manager already queues and respects Discord's rate
 // limits internally, so firing several requests at once is safe and gives
 // a large speedup over a fully sequential await-in-a-loop.
@@ -91,7 +91,7 @@ module.exports = {
         modifiedCount += results.filter(Boolean).length;
 
         // Only touch Discord with a progress edit every ~2 seconds, not every
-        // batch — avoids spamming rate limits on the edit endpoint itself
+        // batch - avoids spamming rate limits on the edit endpoint itself
         // while still showing the operation is alive for larger servers.
         const processed = Math.min(i + BATCH_SIZE, membersToProcess.length);
         if (Date.now() - lastProgressUpdate > 2000 && processed < membersToProcess.length) {

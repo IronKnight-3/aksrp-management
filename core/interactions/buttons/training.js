@@ -17,7 +17,7 @@ module.exports = [
       const now = new Date();
       // No future-start requirement (matches the web enroll endpoint):
       // a trainee can still claim a spot after the start time while the
-      // training is announced — the trainer closes sign-ups by
+      // training is announced - the trainer closes sign-ups by
       // completing/cancelling it.
       const updated = await StaffTraining.findOneAndUpdate({
         guildId: interaction.guild.id,

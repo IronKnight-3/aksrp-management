@@ -7,7 +7,7 @@ const loaSchema = new mongoose.Schema({
   reason: { type: String, required: true },
   days: { type: Number, required: true },
 
-  // Set at request time — the LOA covers [startsAt, endsAt) regardless of
+  // Set at request time - the LOA covers [startsAt, endsAt) regardless of
   // when a reviewer actually clicks Approve, so the window shown on the
   // approval embed matches what the requester sees in their DM.
   startsAt: { type: Date, required: true },

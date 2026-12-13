@@ -62,12 +62,12 @@ const { quarantineMember } = require('../utils/quarantine');
 const botState = require('../utils/botState');
 // FIX (checkAutomod crash): this was
 //   const { checkMessage: checkAutomod } = require('../utils/automod');
-// which bound `undefined` at runtime — "TypeError: checkAutomod is not a
+// which bound `undefined` at runtime - "TypeError: checkAutomod is not a
 // function" at core/messageCreate.js:62. Either utils/automod.js does not
 // export a `checkMessage` property (under that name/shape), or the binding
 // was captured from a partially-loaded (circular) shared.js and never
-// updated. Resolve lazily at call time instead — by then every module is
-// fully loaded — and accept whichever name utils/automod actually exports.
+// updated. Resolve lazily at call time instead - by then every module is
+// fully loaded - and accept whichever name utils/automod actually exports.
 async function checkAutomod(...args) {
   const automod = require('../utils/automod');
   const fn =
@@ -106,13 +106,13 @@ const { writeSnapshot, pruneOldBackups } = require('../utils/backupSnapshot');
 const IMMUNE_ROLE_ID = '1459609014886338687';
 // Reusing the same channel the per-command execution log already posts to.
 const MOD_LOG_CHANNEL_ID = '1482021471197986996';
-// Where finalized automod resolutions (who approved what) get logged —
+// Where finalized automod resolutions (who approved what) get logged -
 // separate from the pending-review alert channel in utils/automod.js.
 const AUTOMOD_APPROVAL_LOG_CHANNEL_ID = '1459609025783136395';
 
-// ── Server Logging System — destination channels ─────────────────────────────
+// ── Server Logging System - destination channels ─────────────────────────────
 // These are now per-guild via /config (channels: messageLog, guildUpdateLog,
-// memberUpdateLog, inviteLog, channelLog, roleLog) instead of hardcoded IDs —
+// memberUpdateLog, inviteLog, channelLog, roleLog) instead of hardcoded IDs -
 // sendLog() below resolves the right one per call. See utils/guildConfig.js.
 
 const DANGEROUS_PERMISSIONS = [
@@ -143,13 +143,13 @@ async function sendModLogAlert(guild, container) {
   await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
 }
 
-// Generic sender for the server logging system below — posts a Components V2
+// Generic sender for the server logging system below - posts a Components V2
 // container to whichever log channel ID is passed in, silently no-oping if
 // the channel can't be resolved (deleted, no perms, etc).
 async function sendLog(guild, channelKey, container, files = []) {
   const { getChannelId } = require('../utils/guildConfig');
   const channelId = await getChannelId(guild.id, channelKey);
-  if (!channelId) return; // not configured for this guild yet — silently skip, no spam in console
+  if (!channelId) return; // not configured for this guild yet - silently skip, no spam in console
 
   const channel = await guild.channels.fetch(channelId).catch(err => {
     console.error(`sendLog: could not fetch channel ${channelId}:`, err.message);
@@ -160,7 +160,7 @@ async function sendLog(guild, channelKey, container, files = []) {
   const components = [container];
   // Components V2 messages need each attachment explicitly referenced by
   // a File component (attachment://<filename>) to actually render/attach
-  // — just passing `files` the way a legacy message would isn't enough
+  // - just passing `files` the way a legacy message would isn't enough
   // once IsComponentsV2 is set, and silently drops the attachment.
   for (const file of files) {
     const filename = file?.name;
@@ -181,7 +181,7 @@ const AUTOMOD_TIMEOUT_DURATIONS_MS = { low: 10 * 60 * 1000, medium: 60 * 60 * 10
 async function applyAutomodAction(guild, targetUserId, action, reason, severity = 'medium', moderatorId = null, caseId = null) {
   try {
     // Fetched up front so 'warn' can release any active holding timeout
-    // (applied automatically when the case was flagged) — a warning
+    // (applied automatically when the case was flagged) - a warning
     // shouldn't leave someone stuck timed out.
     const member = await guild.members.fetch(targetUserId).catch(() => null);
 
@@ -202,7 +202,7 @@ async function applyAutomodAction(guild, targetUserId, action, reason, severity 
       }).catch(() => null);
     }
 
-    // DM the user before executing the action — DMs are more reliable when
+    // DM the user before executing the action - DMs are more reliable when
     // sent while they're still a member (matches the pattern already used
     // for ban-request approvals). Includes the automod case ID (same ID
     // shown on the staff-facing alert panel and used in the mod log) so
@@ -232,7 +232,7 @@ async function applyAutomodAction(guild, targetUserId, action, reason, severity 
           )
         );
 
-      // Link buttons require a real URL — only add one if this guild has
+      // Link buttons require a real URL - only add one if this guild has
       // configured an appeal URL, and nest it inside the container rather
       // than sending it as a sibling component.
       if (action === 'ban' && appealUrl) {
@@ -303,7 +303,7 @@ async function logAutomodApproval(guild, { caseId, userId, action, approverMenti
       `* **<:folder:1509564562322751719> Case ID:** \`${caseId}\`\n` +
       `* **Attempted Action:** \`${action.toUpperCase()}\`\n` +
       `* **<:document:1515840428996562946> Reason:** ${reason}\n` +
-      `* **Error:** \`${error || 'unknown error'}\` — no punishment was applied, review manually.`;
+      `* **Error:** \`${error || 'unknown error'}\` - no punishment was applied, review manually.`;
 
   const container = new ContainerBuilder().addTextDisplayComponents(
     new TextDisplayBuilder().setContent(content)
@@ -373,7 +373,7 @@ if (!BOT_TOKEN || !MONGO_URI) {
   process.exit(1);
 }
 
-// Shared REST client — reused everywhere instead of constructing a new
+// Shared REST client - reused everywhere instead of constructing a new
 // instance (and its underlying HTTP agent) on every giveaway sweep tick
 // and every ready event.
 const restClient = new REST({ version: '10' }).setToken(BOT_TOKEN);
@@ -425,7 +425,7 @@ async function initIntegratedModules() {
   return runtime;
 }
 
-// Everything above is shared with the other files in core/ — they pull what they
+// Everything above is shared with the other files in core/ - they pull what they
 // need from here instead of everything living in one giant index.js.
 // FIX: Object.assign onto the existing exports object instead of replacing
 // module.exports, so any module that required shared.js during a circular
@@ -486,7 +486,7 @@ Object.assign(module.exports, {
   botState,
   channelDeletionTracker,
   checkAutomod,
-  // Alias — covers core/messageCreate.js destructuring either name.
+  // Alias - covers core/messageCreate.js destructuring either name.
   checkMessage: checkAutomod,
   client,
   commandsPath,

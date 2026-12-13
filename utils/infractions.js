@@ -62,7 +62,7 @@ async function refreshInfractionBanners(guild) {
   const topOk = await _bannerUsable(TOP_BANNER_URL), bottomOk = await _bannerUsable(BOTTOM_BANNER_URL);
   if (!topOk) TOP_BANNER_URL = null;
   if (!bottomOk) BOTTOM_BANNER_URL = null;
-  if (!topOk || !bottomOk) console.error('[Infractions] banner images unavailable (top=%s bottom=%s) — posting without banners. Re-upload them to the banner channel or set INFRACTION_BANNER_TOP_URL/_BOTTOM env.', topOk, bottomOk);
+  if (!topOk || !bottomOk) console.error('[Infractions] banner images unavailable (top=%s bottom=%s) - posting without banners. Re-upload them to the banner channel or set INFRACTION_BANNER_TOP_URL/_BOTTOM env.', topOk, bottomOk);
 }
 
 const MAX_ACTIVE_WARNINGS = 2;
@@ -127,7 +127,7 @@ function formatDuration(ms) {
 }
 
 const unix = date => Math.floor(new Date(date).getTime() / 1000);
-const clip = (text, max) => (text && text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const clip = (text, max) => (text && text.length > max ? `${text.slice(0, max - 1)}...` : text);
 
 function seniorityFromRoleIds(roleIds) {
   let best = null;
@@ -191,7 +191,7 @@ async function checkTypeRules(guildId, userId, type, { auto = false, bypassWarni
   if (type === 'warning') {
     const active = await countActive(guildId, userId, 'warning');
     if (active >= MAX_ACTIVE_WARNINGS && !bypassWarningLimit) {
-      return { ok: false, error: `They already have the maximum of ${MAX_ACTIVE_WARNINGS} active warnings — issue a strike instead (or lift a warning first).` };
+      return { ok: false, error: `They already have the maximum of ${MAX_ACTIVE_WARNINGS} active warnings - issue a strike instead (or lift a warning first).` };
     }
   }
   if (type === 'verbal_warning') {
@@ -291,8 +291,8 @@ async function syncInGame(guild, userId) {
 
 const IN_GAME_TEXT = {
   synced: 'ER:LC permissions updated',
-  no_roblox: 'No linked Roblox account — ER:LC permissions must be changed manually',
-  error: 'ER:LC permission update failed — check manually'
+  no_roblox: 'No linked Roblox account - ER:LC permissions must be changed manually',
+  error: 'ER:LC permission update failed - check manually'
 };
 
 async function endActiveShiftAndLoa(guild, userId, endedById, { endLoa = false } = {}) {
@@ -354,7 +354,7 @@ function buildAnnouncementContainer(doc, targetUser) {
     voided: 'Infraction Voided'
   }[doc.status] || 'Infraction Status';
   const lines = [
-    `## Staff Infraction${voided ? ' — VOIDED' : ''}`,
+    `## Staff Infraction${voided ? ' - VOIDED' : ''}`,
     voided
       ? `This staff infraction for <@${doc.userId}> has been voided and no longer counts toward their active record.`
       : doc.status === 'lifted'
@@ -447,7 +447,7 @@ function buildLogContainer(doc, { announcementUrl = null } = {}) {
   if (doc.status === 'lifted') lines.push(`Lifted by <@${doc.endedById}>${doc.endReason ? `: ${doc.endReason}` : ''}`);
 
   lines.push('', '**Evidence:**');
-  if (!doc.evidenceRef) lines.push('*No picture — this case was issued automatically.*');
+  if (!doc.evidenceRef) lines.push('*No picture - this case was issued automatically.*');
 
   const voidButton = new ButtonBuilder()
     .setCustomId(`infraction_void_${doc.caseNumber}`)
@@ -597,7 +597,7 @@ async function issueInfraction(guild, opts) {
   if (type === 'demotion') {
     const finalRoleIds = computeRevertedRoleIds(target, newRank);
     try {
-      await target.roles.set([...finalRoleIds], `Staff demotion — Case #${caseNumber}`);
+      await target.roles.set([...finalRoleIds], `Staff demotion - Case #${caseNumber}`);
       doc.inGameStatus = await syncInGame(guild, targetId);
       if (doc.inGameStatus !== 'synced') warnings.push(IN_GAME_TEXT[doc.inGameStatus]);
     } catch (err) {
@@ -609,11 +609,11 @@ async function issueInfraction(guild, opts) {
   if (STRIP_TYPES.includes(type)) {
     await endActiveShiftAndLoa(guild, targetId, issuerId, { endLoa: type === 'termination' });
 
-    const stripped = await stripStaffRoles(guild, target, `Staff ${type} — Case #${caseNumber}`);
+    const stripped = await stripStaffRoles(guild, target, `Staff ${type} - Case #${caseNumber}`);
     doc.savedRoleIds = stripped.removed;
     doc.skippedRoleIds = stripped.skipped;
     if (stripped.error) warnings.push(`Couldn't remove staff roles: ${stripped.error}`);
-    if (stripped.skipped.length) warnings.push(`The bot can't remove ${stripped.skipped.length} role(s) — move its role above them.`);
+    if (stripped.skipped.length) warnings.push(`The bot can't remove ${stripped.skipped.length} role(s) - move its role above them.`);
 
     doc.inGameStatus = await syncInGame(guild, targetId);
     if (doc.inGameStatus !== 'synced') warnings.push(IN_GAME_TEXT[doc.inGameStatus]);
@@ -627,7 +627,7 @@ async function issueInfraction(guild, opts) {
   if (type === 'investigation') {
     const ticketResult = await tickets.openTicket(
       guild, target, 'management',
-      { description: `Staff investigation opened by <@${issuerId}> — ${reason}` },
+      { description: `Staff investigation opened by <@${issuerId}> - ${reason}` },
       {
         bypassLimits: true, restrictedOpener: true, infractionCase: caseNumber,
         extraViewerIds: issuerId === guild.client.user.id ? [] : [issuerId]
@@ -678,12 +678,12 @@ async function issueInfraction(guild, opts) {
     if (STRIKE_SUSPENSIONS[strikeCount]) {
       escalation = {
         type: 'suspension', durationMs: STRIKE_SUSPENSIONS[strikeCount],
-        reason: `Automatic suspension — reached ${strikeCount} active strikes (Case #${caseNumber}).`
+        reason: `Automatic suspension - reached ${strikeCount} active strikes (Case #${caseNumber}).`
       };
     } else if (strikeCount >= STRIKES_FOR_TERMINATION) {
       escalation = {
         type: 'termination', blacklist: false,
-        reason: `Automatic termination — reached ${strikeCount} active strikes (Case #${caseNumber}).`
+        reason: `Automatic termination - reached ${strikeCount} active strikes (Case #${caseNumber}).`
       };
     }
     if (escalation) {
@@ -729,7 +729,7 @@ async function releaseStripRecord(guild, doc, { newStatus, endedById, reason }) 
   if (!member) return { restored: false, notInServer: true };
 
   const result = savedRoleIds.length
-    ? await restoreStaffRoles(guild, member, savedRoleIds, `Staff ${doc.type} ended — Case #${doc.caseNumber}`)
+    ? await restoreStaffRoles(guild, member, savedRoleIds, `Staff ${doc.type} ended - Case #${doc.caseNumber}`)
     : { restored: [], failed: [], error: null };
   const inGame = await syncInGame(guild, doc.userId);
   return { restored: true, ...result, inGame };
@@ -840,7 +840,7 @@ async function voidInfraction(guild, caseNumber, voidedById, reason) {
   }
 
   await refreshCaseMessages(guild, doc);
-  await postLogNote(guild, `### Case #${doc.caseNumber} voided\nVoided by <@${voidedById}> — ${reason || 'no reason given'}\nInfraction: ${TYPES[doc.type].label} for <@${doc.userId}>`);
+  await postLogNote(guild, `### Case #${doc.caseNumber} voided\nVoided by <@${voidedById}> - ${reason || 'no reason given'}\nInfraction: ${TYPES[doc.type].label} for <@${doc.userId}>`);
 
   const dmText = release?.restored
     ? `### Infraction voided\nYour ${TYPES[doc.type].label.toLowerCase()} (Case #${doc.caseNumber}) was voided. Your staff roles and permissions have been restored.`
@@ -859,7 +859,7 @@ async function liftInfraction(guild, caseNumber, liftedById, reason) {
   if (STRIP_TYPES.includes(doc.type)) {
     release = await releaseStripRecord(guild, doc, { newStatus: 'lifted', endedById: liftedById, reason });
   } else {
-    // Warnings / strikes / verbal warnings — just mark as lifted so they don't count as active
+    // Warnings / strikes / verbal warnings - just mark as lifted so they don't count as active
     doc.status = 'lifted';
     doc.endedById = liftedById;
     doc.endedAt = new Date();
@@ -868,7 +868,7 @@ async function liftInfraction(guild, caseNumber, liftedById, reason) {
   }
 
   await refreshCaseMessages(guild, doc);
-  await postLogNote(guild, `### Case #${doc.caseNumber} lifted\nThe ${TYPES[doc.type].label.toLowerCase()} for <@${doc.userId}> was lifted by <@${liftedById}> — ${reason || 'no reason given'}`);
+  await postLogNote(guild, `### Case #${doc.caseNumber} lifted\nThe ${TYPES[doc.type].label.toLowerCase()} for <@${doc.userId}> was lifted by <@${liftedById}> - ${reason || 'no reason given'}`);
 
   let dmText = `### Your infraction has been lifted\nYour ${TYPES[doc.type].label.toLowerCase()} (Case #${doc.caseNumber}) was lifted by staff.`;
   if (release?.restored) dmText += ' Your staff roles and permissions have been restored.';
@@ -884,7 +884,7 @@ async function sweepExpiredSuspensions(client, guild) {
       const release = await releaseStripRecord(guild, doc, { newStatus: 'completed', endedById: client.user.id, reason: 'Suspension ended.' });
       await refreshCaseMessages(guild, doc);
       await dmUser(client, doc.userId, simpleContainer(
-        `### Your suspension has ended\nYour suspension (Case #${doc.caseNumber}) is over.${release.restored ? ' Your staff roles and ER:LC permissions have been restored — welcome back.' : ''}`
+        `### Your suspension has ended\nYour suspension (Case #${doc.caseNumber}) is over.${release.restored ? ' Your staff roles and ER:LC permissions have been restored - welcome back.' : ''}`
       ));
       await postLogNote(guild, `### Case #${doc.caseNumber} completed\nThe suspension for <@${doc.userId}> has ended. ${releaseSummary(release)}`);
       console.log(`[Infractions] Suspension Case #${doc.caseNumber} ended for ${doc.userId}.`);

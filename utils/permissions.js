@@ -15,18 +15,18 @@ const { MessageFlags, ContainerBuilder, TextDisplayBuilder } = require('discord.
 //
 // This applies to role checks, Administrator-permission checks, and
 // position/hierarchy ("and above") checks alike. When adding a NEW
-// permission-gated command or button handler, always include this bypass —
+// permission-gated command or button handler, always include this bypass -
 // don't rely on the owner already having the right role, since role setup
 // can drift or be misconfigured.
 //
 // Deliberately EXCLUDED from this rule (these are not command-permission
 // gates on the invoker, so a bypass there wouldn't make sense):
 //   - Checks on a *target* member's roles (e.g. "does the person being
-//     unbanned already have this role") — business logic, not a gate.
+//     unbanned already have this role") - business logic, not a gate.
 //   - The bot's own hierarchy checks (e.g. "can the bot actually assign
-//     this role given Discord's role-position rules") — bypassing this
+//     this role given Discord's role-position rules") - bypassing this
 //     would just cause a Discord API failure, not grant access.
-//   - utils/rankSync.js's hasRoleOrHigher — this determines the ER:LC
+//   - utils/rankSync.js's hasRoleOrHigher - this determines the ER:LC
 //     in-game rank someone *should* have based on Discord roles; bypassing
 //     it would incorrectly grant the owner in-game :admin regardless of
 //     their actual configured role.
@@ -155,7 +155,7 @@ async function requireConfiguredRole(interaction, tier) {
   const allowed = await memberHasTier(interaction.member, tier);
   if (allowed) return true;
   const roleIds = await getRoleTier(interaction.guild.id, tier);
-  await denyMissingRole(interaction, roleIds, roleIds.length ? undefined : 'No role has been configured for this yet — a server admin needs to run /config role-add.');
+  await denyMissingRole(interaction, roleIds, roleIds.length ? undefined : 'No role has been configured for this yet - a server admin needs to run /config role-add.');
   return false;
 }
 

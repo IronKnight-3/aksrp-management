@@ -70,7 +70,7 @@ module.exports = {
 
     const newRank = getRank(rankId);
     if (!newRank || isTeamTag(newRank.id)) {
-      return replyError(interaction, 'Unrecognized rank — please pick one of the suggestions from the `rank` autocomplete list rather than typing it manually.');
+      return replyError(interaction, 'Unrecognized rank - please pick one of the suggestions from the `rank` autocomplete list rather than typing it manually.');
     }
 
     const targetMember = await interaction.guild.members.fetch(targetUser.id).catch(() => null);
@@ -149,7 +149,7 @@ module.exports = {
     const confirmContainer = new ContainerBuilder()
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `### ${CHECK} Promotion Complete\n` +
-        `${targetMember} promoted to **${newRank.name}**${outcome.announced ? '.' : ' — **could not find/post to the announcement channel**.'}` +
+        `${targetMember} promoted to **${newRank.name}**${outcome.announced ? '.' : ' - **could not find/post to the announcement channel**.'}` +
         (cooldownOverridden ? `\n-# Cooldown override used (Ownership/Directive Team+).` : '') +
         syncNote
       ));

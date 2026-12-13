@@ -3,7 +3,7 @@ const UserDailyActivity = require('../models/UserDailyActivity');
 const MessageLog = require('../models/MessageLog');
 
 module.exports = (client) => {
-  // 1. Track Messages — guild total (DailyStats), per-user daily count
+  // 1. Track Messages - guild total (DailyStats), per-user daily count
   // (UserDailyActivity, for the Staff Activity tab) and a light message
   // log (MessageLog, browsed from Administration → Discord).
   client.on('messageCreate', async (message) => {

@@ -1,4 +1,4 @@
-// Button handlers: staff infractions — the "Void infraction" button on log entries.
+// Button handlers: staff infractions - the "Void infraction" button on log entries.
 const { MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
 const infractions = require('../../../utils/infractions');
 const StaffInfraction = require('../../../models/StaffInfraction');

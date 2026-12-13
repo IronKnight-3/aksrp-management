@@ -21,7 +21,7 @@ async function buildInfoContainer(guildId) {
     .filter(p => isStaffPermission(p.Permission))
     .map(p => {
       const [username] = (p.Player || 'Unknown:0').split(':');
-      return `<:staff:1535976101682090005> **${username}** — ${p.Permission}`;
+      return `<:staff:1535976101682090005> **${username}** - ${p.Permission}`;
     });
 
   const container = new ContainerBuilder()

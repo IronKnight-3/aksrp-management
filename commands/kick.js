@@ -12,7 +12,7 @@ module.exports = {
         .addStringOption(option => option.setName('reason').setDescription('Reason for the kick').setRequired(true)),
 
     async execute(interaction) {
-        // Per-guild configurable (see /config) — replaces the old hardcoded
+        // Per-guild configurable (see /config) - replaces the old hardcoded
         // role list. Owner bypass is built into requireConfiguredRole.
         if (!(await requireConfiguredRole(interaction, 'highModRoles'))) return;
 

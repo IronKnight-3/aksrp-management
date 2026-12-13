@@ -1,6 +1,6 @@
 // Shared Yes/No confirmation prompt for destructive actions (server wipes,
 // mass data resets, process termination). Call this AFTER the interaction
-// has already been deferred (ephemeral or not) — it edits that same reply
+// has already been deferred (ephemeral or not) - it edits that same reply
 // with Confirm/Cancel buttons and waits for a click from the same user.
 //
 // Returns true if confirmed, false if cancelled or the prompt timed out.
@@ -30,11 +30,11 @@ async function requestConfirmation(interaction, { title, body, confirmLabel = 'C
     return buttonInteraction.customId === 'confirm_yes';
   } catch (err) {
     // Either the timeout fired or something went wrong collecting the
-    // click — either way, treat it as "not confirmed" and leave the
+    // click - either way, treat it as "not confirmed" and leave the
     // prompt in a clearly-expired state instead of a stale clickable one.
     await interaction.editReply({
       components: [new ContainerBuilder().addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`### Confirmation Timed Out\nNo response received in time — action cancelled.`)
+        new TextDisplayBuilder().setContent(`### Confirmation Timed Out\nNo response received in time - action cancelled.`)
       )],
       flags: MessageFlags.IsComponentsV2
     }).catch(() => null);

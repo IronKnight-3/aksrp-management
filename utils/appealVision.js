@@ -42,14 +42,14 @@ async function scanPendingAppealVision(client) {
         { _id: doc._id },
         { $set: { visionNote: result.note, visionFlagged: result.flagged, visionCheckedAt: new Date() } }
       ).catch(() => null);
-      console.log(`[AppealVision] appeal ${doc._id}: ${result.flagged ? 'UNDERMINES' : 'supports'} — ${result.note}`);
+      console.log(`[AppealVision] appeal ${doc._id}: ${result.flagged ? 'UNDERMINES' : 'supports'} - ${result.note}`);
       if (result.flagged && doc.logChannelId) {
         try {
           const channel = await client.channels.fetch(String(doc.logChannelId)).catch(() => null);
           if (channel?.isTextBased?.()) {
             const container = new ContainerBuilder().addTextDisplayComponents(
               new TextDisplayBuilder().setContent(
-                `<:hazard:1516053028258451456> **AI vision check on appeal \`${doc._id}\`**\n${result.note}\n-# Automated note for reviewers — the screenshot is attached to the appeal above.`
+                `<:hazard:1516053028258451456> **AI vision check on appeal \`${doc._id}\`**\n${result.note}\n-# Automated note for reviewers - the screenshot is attached to the appeal above.`
               )
             );
             await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);

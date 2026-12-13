@@ -115,7 +115,7 @@ module.exports = {
         if (entries.length === 0) {
           return interaction.editReply({ components: [statusContainer(0x5865F2, '<:document:1515840428996562946> Ticket Blacklist', '> Nobody is currently blacklisted.')], flags: MessageFlags.IsComponentsV2 });
         }
-        const lines = entries.map(e => `- <@${e.discordId}>${e.reason ? ` — ${e.reason}` : ''}`).join('\n');
+        const lines = entries.map(e => `- <@${e.discordId}>${e.reason ? ` - ${e.reason}` : ''}`).join('\n');
         return interaction.editReply({ components: [statusContainer(0x5865F2, '<:document:1515840428996562946> Ticket Blacklist', lines)], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
       }
     }
@@ -143,7 +143,7 @@ module.exports = {
       });
 
       if (!sent) {
-        return interaction.editReply({ components: [statusContainer(0xED4245, '<a:xmark:1482372774684000306> Failed', '> Failed to post panel — check console for error.')], flags: MessageFlags.IsComponentsV2 });
+        return interaction.editReply({ components: [statusContainer(0xED4245, '<a:xmark:1482372774684000306> Failed', '> Failed to post panel - check console for error.')], flags: MessageFlags.IsComponentsV2 });
       }
 
       return interaction.editReply({ components: [statusContainer(0x57F287, '<a:checkmark:1482036290022015014> Posted', `> Panel posted in <#${tickets.PANEL_CHANNEL_ID}>.`)], flags: MessageFlags.IsComponentsV2 });
@@ -162,7 +162,7 @@ module.exports = {
         title: 'Wipe All Ticket Data?',
         body: [
           `This permanently deletes **${ticketCount}** ticket record(s) and resets ticket number counter for this server. This cannot be undone.`,
-          `-# This does NOT delete any open ticket channels — only database records. Any currently open ticket channels will be left behind, untracked, with non-functional buttons.`
+          `-# This does NOT delete any open ticket channels - only database records. Any currently open ticket channels will be left behind, untracked, with non-functional buttons.`
         ].join('\n'),
         confirmLabel: 'Wipe Everything'
       });

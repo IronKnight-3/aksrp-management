@@ -22,7 +22,7 @@ module.exports = [
       );
       if (!request) return interaction.editReply('This request has already been reviewed or is currently being processed.');
 
-      await editApprovalMessage(interaction.guild, request, 'Denied — no termination was issued.');
+      await editApprovalMessage(interaction.guild, request, 'Denied - no termination was issued.');
       return interaction.editReply('Termination request denied. No infraction was issued.');
     }
   }

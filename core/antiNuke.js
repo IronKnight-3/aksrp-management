@@ -14,7 +14,7 @@ client.on('guildMemberUpdate', async (oldMember, newMember) => {
 
     log(`${newMember.user.tag} received dangerous role(s): ${dangerousRoles.map(r => r.name).join(', ')}`);
 
-    // Widened from 5s to 15s — Discord's audit log API has real propagation
+    // Widened from 5s to 15s - Discord's audit log API has real propagation
     // delay, and by the time fetchAuditLogs()/members.fetch() below finish,
     // a 5s window was frequently missed entirely, causing this to silently
     // do nothing (no revert, no quarantine, no alert).
@@ -44,11 +44,11 @@ client.on('guildMemberUpdate', async (oldMember, newMember) => {
     }
 
     // Recipient being immune only means we skip quarantining/reverting *them*
-    // — the granter (not immune) still gets evaluated and quarantined below.
+    // - the granter (not immune) still gets evaluated and quarantined below.
     const roleNames = dangerousRoles.map(r => `<@&${r.id}>`).join(', ');
     log(`Granter: ${executor.tag} | recipient immune: ${recipientIsImmune}`);
 
-    let revertResults = ['Skipped — recipient is immune'];
+    let revertResults = ['Skipped - recipient is immune'];
     let targetQuarantined = false;
 
     if (!recipientIsImmune) {
@@ -75,10 +75,10 @@ client.on('guildMemberUpdate', async (oldMember, newMember) => {
         return false;
       });
     } else {
-      log('Could not resolve executor as a guild member — they may have left');
+      log('Could not resolve executor as a guild member - they may have left');
     }
 
-    log(`Result — target quarantined: ${targetQuarantined}, executor quarantined: ${executorQuarantined}`);
+    log(`Result - target quarantined: ${targetQuarantined}, executor quarantined: ${executorQuarantined}`);
 
     const alertContainer = new ContainerBuilder()
       .addTextDisplayComponents(
@@ -87,7 +87,7 @@ client.on('guildMemberUpdate', async (oldMember, newMember) => {
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
-          `> **Target:** ${newMember.user.toString()} (\`${newMember.id}\`)${recipientIsImmune ? ' *(immune — not touched)*' : ''}\n` +
+          `> **Target:** ${newMember.user.toString()} (\`${newMember.id}\`)${recipientIsImmune ? ' *(immune - not touched)*' : ''}\n` +
           `> **Granted By:** ${executor.toString()} (\`${executor.id}\`)\n` +
           `> **Role(s):** ${roleNames}\n\n` +
           `**Revert attempt:**\n${revertResults.join('\n')}\n\n` +
@@ -193,7 +193,7 @@ client.on('channelDelete', async (channel) => {
 
     if (recent.length < MASS_DELETE_THRESHOLD) return;
 
-    // Threshold hit — clear tracker for this executor so we don't re-trigger on every subsequent deletion
+    // Threshold hit - clear tracker for this executor so we don't re-trigger on every subsequent deletion
     channelDeletionTracker.delete(executor.id);
 
     const quarantined = executorMember
@@ -233,7 +233,7 @@ client.on('channelDelete', async (channel) => {
           `> **Channels Deleted:** \`${recent.length}\` within \`${MASS_DELETE_WINDOW_MS / 1000}\`s\n` +
           `> **Quarantined:** ${executorMember ? (quarantined ? 'Yes' : 'Failed') : 'Could not resolve member'}\n\n` +
           `**Restore attempt:**\n${restoreResults.join('\n')}\n\n` +
-          `-# Restored channels are best-effort recreations (name, position, permissions) — message history cannot be recovered.`
+          `-# Restored channels are best-effort recreations (name, position, permissions) - message history cannot be recovered.`
         )
       );
 

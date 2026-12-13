@@ -12,7 +12,7 @@ const Ticket = require('../models/Ticket');
 const TicketCounter = require('../models/TicketCounter');
 const TicketBlacklist = require('../models/TicketBlacklist');
 const Verification = require('../models/Verification');
-// Defensive: older erlcPunishments copies don't export this helper —
+// Defensive: older erlcPunishments copies don't export this helper -
 // a missing profile-link builder must never kill ticket opening.
 // Resolved lazily at call time, NOT captured at load: tickets sits in a
 // require cycle (infractions -> tickets -> erlcPunishments), so reading
@@ -169,7 +169,7 @@ function buildTicketSelectMenu(state = {}) {
       const dis = isDisabled(key);
       return {
         label: dis ? `${type.label} (Disabled)` : type.label,
-        description: dis ? 'Currently disabled — please choose another category.' : type.description,
+        description: dis ? 'Currently disabled - please choose another category.' : type.description,
         value: key,
         emoji: parseEmojiTag(type.emoji)
       };
@@ -235,7 +235,7 @@ async function buildPanelContainer(guild) {
   } else if (disabledTypes.length) {
     const labels = disabledTypes.map(k => TICKET_TYPES[k]?.label || k).join(', ');
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `> **Currently disabled:** ${labels} — selecting one will let you know it is unavailable.`
+      `> **Currently disabled:** ${labels} - selecting one will let you know it is unavailable.`
     ));
   }
   container.addActionRowComponents(new ActionRowBuilder().addComponents(buildTicketSelectMenu({ disabledTypes, systemDisabled })))
@@ -252,7 +252,7 @@ async function buildPanelContainer(guild) {
 
 if (!USE_CDN_BANNERS) {
   for (const file of [PANEL_TOP_BANNER_FILE, PANEL_BOTTOM_BANNER_FILE]) {
-    if (!existsSync(file)) console.error(`[Tickets] Missing banner file: ${file} — the panel will fail to send.`);
+    if (!existsSync(file)) console.error(`[Tickets] Missing banner file: ${file} - the panel will fail to send.`);
   }
 }
 
@@ -307,8 +307,8 @@ async function sendOpeningMessage(channel, ticket, member, type, robloxLine) {
   const attempts = [
     () => channel.send({ components: [buildOpeningContainer(ticket, member, type, robloxLine)], flags: MessageFlags.IsComponentsV2, allowedMentions: mentions }),
     () => channel.send({ components: [buildOpeningContainer(ticket, member, type, robloxLine, { noButtons: true })], flags: MessageFlags.IsComponentsV2, allowedMentions: mentions }),
-    () => channel.send({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${type.label}\n<@${member.id}> — your ticket has been opened. Please be patient while staff respond.\n-# Ticket #${ticket.ticketNumber}`))], flags: MessageFlags.IsComponentsV2, allowedMentions: mentions }),
-    () => channel.send({ content: `## ${type.label}\n<@${member.id}> — your ticket has been opened. Please be patient while staff respond.\n-# Ticket #${ticket.ticketNumber}`, allowedMentions: mentions }),
+    () => channel.send({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${type.label}\n<@${member.id}> - your ticket has been opened. Please be patient while staff respond.\n-# Ticket #${ticket.ticketNumber}`))], flags: MessageFlags.IsComponentsV2, allowedMentions: mentions }),
+    () => channel.send({ content: `## ${type.label}\n<@${member.id}> - your ticket has been opened. Please be patient while staff respond.\n-# Ticket #${ticket.ticketNumber}`, allowedMentions: mentions }),
   ];
   for (let i = 0; i < attempts.length; i++) {
     try { return await attempts[i](); }
@@ -445,7 +445,7 @@ async function logTicketEvent(guild, eventLabel, ticket, actor, { useStoredChann
     
   const container = new ContainerBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `${type?.emoji || ''} Ticket **#${ticket.ticketNumber}** ${eventLabel} by ${actorName} — ${channelLabel}`
+      `${type?.emoji || ''} Ticket **#${ticket.ticketNumber}** ${eventLabel} by ${actorName} - ${channelLabel}`
     ));
 
   await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
@@ -471,11 +471,11 @@ async function openTicket(guild, member, typeKey, modalAnswers, options = {}) {
 
   const openCount = options.bypassLimits ? 0 : await Ticket.countDocuments({ guildId: guild.id, openerId: member.id, status: { $in: ['open', 'claimed'] } });
   if (openCount >= MAX_OPEN_TICKETS_PER_USER) {
-    return { ok: false, error: `You already have ${openCount} open ticket(s) — the max is ${MAX_OPEN_TICKETS_PER_USER}. Close one before opening another.` };
+    return { ok: false, error: `You already have ${openCount} open ticket(s) - the max is ${MAX_OPEN_TICKETS_PER_USER}. Close one before opening another.` };
   }
 
   const category = guild.channels.cache.get(type.categoryId);
-  if (!category) return { ok: false, error: 'That ticket category could not be found — contact an administrator.' };
+  if (!category) return { ok: false, error: 'That ticket category could not be found - contact an administrator.' };
 
   const ticketNumber = await getNextTicketNumber(guild.id);
   const channelName = buildChannelName(type.namePrefix, member.user.username, ticketNumber);
@@ -496,10 +496,10 @@ async function openTicket(guild, member, typeKey, modalAnswers, options = {}) {
       type: ChannelType.GuildText,
       parent: type.categoryId,
       permissionOverwrites: overwrites,
-      topic: `Ticket #${ticketNumber} — ${type.label} — opened by ${member.user.tag}`
+      topic: `Ticket #${ticketNumber} - ${type.label} - opened by ${member.user.tag}`
     });
   } catch (err) {
-    return { ok: false, error: 'Failed to create the ticket channel — contact an administrator.' };
+    return { ok: false, error: 'Failed to create the ticket channel - contact an administrator.' };
   }
 
   const ticket = await Ticket.create({
@@ -616,7 +616,7 @@ async function requestToSpeak(guild, ticketId, requesterId) {
   const ticket = await Ticket.findById(ticketId);
   if (!ticket) return { ok: false, error: 'Ticket not found.' };
   if (ticket.status !== 'claimed') return { ok: false, error: 'This ticket has not been claimed yet.' };
-  if (ticket.claimedBy === requesterId) return { ok: false, error: 'You already have full access — you claimed this ticket.' };
+  if (ticket.claimedBy === requesterId) return { ok: false, error: 'You already have full access - you claimed this ticket.' };
   if (ticket.grantedSpeakers.includes(requesterId)) return { ok: false, error: 'You already have permission to speak in this ticket.' };
 
   const channel = await guild.channels.fetch(ticket.channelId).catch(() => null);
@@ -675,7 +675,7 @@ async function generateTranscript(channel, ticket) {
 
   const type = TICKET_TYPES[ticket.typeKey];
   const lines = [
-    `Ticket #${ticket.ticketNumber} — ${type?.label || ticket.typeKey}`,
+    `Ticket #${ticket.ticketNumber} - ${type?.label || ticket.typeKey}`,
     `Opened by: ${ticket.openerUsername} (${ticket.openerId})`,
     `Opened at: ${ticket.createdAt.toISOString()}`,
     `Closed at: ${new Date().toISOString()}`,
@@ -797,7 +797,7 @@ async function sendTranscriptFile(client, ticketId, userId) {
       await user.send({ content: `Transcript for ticket #${ticket.ticketNumber}:`, files: [attachment] });
     }
   } catch (err) {
-    return { ok: false, error: 'Failed to send the file — check that your DMs are open.' };
+    return { ok: false, error: 'Failed to send the file - check that your DMs are open.' };
   }
 
   ticket.transcriptDMed = true;
@@ -923,7 +923,7 @@ async function escalateTicket(guild, ticket, newTypeKey, escalatedBy, reason) {
   if (newTypeKey === ticket.typeKey) return { ok: false, error: 'This ticket is already that type.' };
 
   const category = guild.channels.cache.get(newType.categoryId);
-  if (!category) return { ok: false, error: 'That target ticket category could not be found — contact an administrator.' };
+  if (!category) return { ok: false, error: 'That target ticket category could not be found - contact an administrator.' };
 
   const channel = await guild.channels.fetch(ticket.channelId).catch(() => null);
   if (!channel) return { ok: false, error: 'Ticket channel not found.' };
@@ -989,7 +989,7 @@ async function addUserToTicket(guild, ticket, targetUserId, addedBy) {
 
 async function removeUserFromTicket(guild, ticket, targetUserId, removedBy) {
   if (targetUserId === ticket.openerId) {
-    return { ok: false, error: 'You can\'t remove the ticket opener — close the ticket instead.' };
+    return { ok: false, error: 'You can\'t remove the ticket opener - close the ticket instead.' };
   }
 
   const channel = await guild.channels.fetch(ticket.channelId).catch(() => null);
@@ -1113,14 +1113,14 @@ async function refreshBannerCache() {
   ].filter(([, file]) => !existsSync(file));
 
   if (missing.length) {
-    return { ok: false, error: `Banner file(s) missing: ${missing.map(([name]) => name).join(', ')} — re-upload the assets/banners/ folder.` };
+    return { ok: false, error: `Banner file(s) missing: ${missing.map(([name]) => name).join(', ')} - re-upload the assets/banners/ folder.` };
   }
   return { ok: true, url: `attachment://${PANEL_TOP_BANNER_NAME}` };
 }
 
 
 async function findPanelMessage(channel, marker) {
-  // Panels can be buried under 50+ newer messages — page backwards.
+  // Panels can be buried under 50+ newer messages - page backwards.
   let before = undefined;
   let scanned = 0;
   while (scanned < 500) {

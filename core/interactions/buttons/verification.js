@@ -1,5 +1,5 @@
 // Button handlers: Roblox verification.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -49,7 +49,7 @@ module.exports = [
       return CONTINUE;
     }
   },
-  // Roblox verification: Confirm button on the Confirm/Change screen —
+  // Roblox verification: Confirm button on the Confirm/Change screen -
   // this is the only path that actually writes roles/nickname/DB/log
   {
     match: (interaction) => interaction.customId.startsWith('roblox_verify_confirm_'),

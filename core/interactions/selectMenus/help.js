@@ -1,5 +1,5 @@
 // Select menu handlers: /help menu.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -28,7 +28,7 @@ module.exports = [
           return await interaction.reply({ content: 'That category could not be found.', flags: MessageFlags.Ephemeral });
         }
 
-        // Re-check access at click time — the menu was already filtered to
+        // Re-check access at click time - the menu was already filtered to
         // what the user could see when /help ran, but roles can change
         // between then and now (or the message could sit open a while).
         if (!canAccessCategory(interaction.member, selectedCategory)) {

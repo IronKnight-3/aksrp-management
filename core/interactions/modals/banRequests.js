@@ -1,5 +1,5 @@
 // Modal handlers: ban requests.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -67,7 +67,7 @@ module.exports = [
           );
 
         // Don't rely on interaction.message carrying through from the
-        // original button click to this modal submission — fetch the
+        // original button click to this modal submission - fetch the
         // message explicitly via the ID embedded in the modal's customId
         // instead, and log clearly if that somehow fails rather than
         // silently leaving the request embed stale.
@@ -79,7 +79,7 @@ module.exports = [
           await originalMessage.edit({ components: [approvedLayout], flags: MessageFlags.IsComponentsV2 }).catch(err =>
             console.error(`Ban request approve: failed to edit original message ${originalMessageId} for case ${caseId}:`, err.message));
         } else {
-          console.error(`Ban request approve: original message ${originalMessageId} for case ${caseId} could not be found — embed left stale.`);
+          console.error(`Ban request approve: original message ${originalMessageId} for case ${caseId} could not be found - embed left stale.`);
         }
 
         return await interaction.followUp({ content: 'Ban request approved and target successfully banned.', flags: MessageFlags.Ephemeral });
@@ -122,7 +122,7 @@ module.exports = [
         await originalMessage.edit({ components: [deniedLayout], flags: MessageFlags.IsComponentsV2 }).catch(err =>
           console.error(`Ban request deny: failed to edit original message ${originalMessageId} for case ${caseId}:`, err.message));
       } else {
-        console.error(`Ban request deny: original message ${originalMessageId} for case ${caseId} could not be found — embed left stale.`);
+        console.error(`Ban request deny: original message ${originalMessageId} for case ${caseId} could not be found - embed left stale.`);
       }
 
       return await interaction.followUp({ content: 'Ban request has been successfully rejected.', flags: MessageFlags.Ephemeral });

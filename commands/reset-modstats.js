@@ -97,7 +97,7 @@ module.exports = {
       const casesDeleted = deleteResult.deletedCount;
       console.log(`<a:checkmark:1482036290022015014> Deleted ${casesDeleted} modcases from MongoDB`);
 
-      // Also clear pending/resolved automod cases — these are moderation
+      // Also clear pending/resolved automod cases - these are moderation
       // data too, and a "reset everything" should leave nothing behind.
       const automodDeleteResult = await AutomodCase.deleteMany({});
       const automodCasesDeleted = automodDeleteResult.deletedCount;
@@ -107,7 +107,7 @@ module.exports = {
       fs.writeFileSync(WARNINGS_FILE, JSON.stringify({}, null, 2), 'utf8');
       console.log(`<a:checkmark:1482036290022015014> Cleared warnings.json`);
 
-      // Send confirmation — every line here reflects an actual count taken
+      // Send confirmation - every line here reflects an actual count taken
       // right before deletion, not a static "always true" checkmark.
       const confirmContainer = buildContainer({
         accentColor: 0xFF0000,

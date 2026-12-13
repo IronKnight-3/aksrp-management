@@ -8,7 +8,7 @@ const {
 
 const { SCOPE_RULES, getLiveContextBlock } = require('../utils/aiContext');
 
-// Groq gives a free API tier (no credit card required) — get a key at
+// Groq gives a free API tier (no credit card required) - get a key at
 // https://console.groq.com -> API Keys, then put it in your .env as
 // GROQ_API_KEY=gsk_...
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
@@ -20,7 +20,7 @@ const MAX_TOKENS     = 1024;
 const MAX_CHUNK_CHARS = 3800;
 
 // Simple per-user cooldown so a chatty channel can't burn through the
-// free-tier rate limit in seconds. Not persisted — resets on restart.
+// free-tier rate limit in seconds. Not persisted - resets on restart.
 const COOLDOWN_MS = 8000;
 const lastUsed = new Map();
 
@@ -85,7 +85,7 @@ function chunkText(text, maxLen) {
 async function handleAskCommand(message, query) {
   if (!GROQ_API_KEY) {
     return message.reply({
-      content: 'AI integration is not configured yet — an admin needs to set `GROQ_API_KEY` in the bot\'s environment. Get a free key at https://console.groq.com',
+      content: 'AI integration is not configured yet - an admin needs to set `GROQ_API_KEY` in the bot\'s environment. Get a free key at https://console.groq.com',
       allowedMentions: { repliedUser: false }
     });
   }
@@ -93,7 +93,7 @@ async function handleAskCommand(message, query) {
   const cooldownRemaining = isOnCooldown(message.author.id);
   if (cooldownRemaining > 0) {
     return message.reply({
-      content: `Slow down — try again in ${Math.ceil(cooldownRemaining / 1000)}s.`,
+      content: `Slow down - try again in ${Math.ceil(cooldownRemaining / 1000)}s.`,
       allowedMentions: { repliedUser: false }
     });
   }

@@ -13,7 +13,7 @@ const { ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, M
 const APPEAL_REVIEWER_ROLE_IDS = ['1482018691439923374', '1482018254158565416', '1482018777347395766'];
 const APPEAL_TYPES = { ban: 'Ban Appeal', erlc_ban: 'ER:LC Ban Appeal', kick: 'Kick Appeal', ticket_blacklist: 'Ticket Blacklist Appeal', other: 'Other Appeal' };
 const HIGH_RANK_ROLE_ID = '1482033963781325002';
-const USER_REPORTS_CHANNEL_ID = process.env.USER_REPORTS_CHANNEL_ID || '1581276393038291007'; // Discord user reports (appeal type 'other') — NOT the appeals log
+const USER_REPORTS_CHANNEL_ID = process.env.USER_REPORTS_CHANNEL_ID || '1581276393038291007'; // Discord user reports (appeal type 'other') - NOT the appeals log
 
 function canReviewAppeals(interaction, appealType) {
   const member = interaction.member;
@@ -120,7 +120,7 @@ async function decideAppeal(client, guild, appealId, reviewerId, status, note, p
 
   // User reports (type 'other') are their own system: approving applies a
   // real Discord punishment (warn / timeout / kick / ban) to the reported
-  // user — DM first, ModCase, log — exactly like the dashboard does.
+  // user - DM first, ModCase, log - exactly like the dashboard does.
   if (status === 'approved' && appeal.type === 'other' && punishment?.type && ['warn', 'timeout', 'kick', 'ban'].includes(punishment.type)) {
     const pun = punishment.type;
     const reportedRaw = String(appeal.reportedUser || '').trim();
@@ -130,7 +130,7 @@ async function decideAppeal(client, guild, appealId, reviewerId, status, note, p
       targetId = guild.members.cache.find((mem) => mem.user.username.toLowerCase() === q || (mem.displayName || '').toLowerCase() === q)?.id || null;
     }
     if (!targetId) {
-      effects.push('reported user not found on Discord — punishment not applied');
+      effects.push('reported user not found on Discord - punishment not applied');
     } else {
       const reason = `User report approved: ${String(punishment.reason || appeal.whyBanned || '').trim().slice(0, 300) || 'No details provided'}`;
       const durationMs = Math.min(Math.max(parseInt(punishment.durationMs, 10) || 86400000, 300000), 28 * 86400000);

@@ -34,7 +34,7 @@ function banner(url) {
 }
 
 // The hardcoded banner URLs above are signed CDN links that expire
-// ~24h after upload — using them raw is why training banners kept
+// ~24h after upload - using them raw is why training banners kept
 // disappearing. Heal them through bannerUrls (fresh URL from the
 // banner channel, cached server-side); builders omit a gallery when
 // its banner can't be resolved instead of posting a dead image.

@@ -152,7 +152,7 @@ async function handleResult(interaction) {
     .setMaxValues(training.TRAINING_CHECKLIST_ITEMS.length)
     .addOptions(training.TRAINING_CHECKLIST_ITEMS.map((item) => ({ label: item.label.slice(0, 100), value: item.key })));
   return interaction.reply({
-    content: `End-of-training checklist for <@${trainee.id}> — select anything they did **not** meet, then press Continue. Leave the selection empty if everything was met.`,
+    content: `End-of-training checklist for <@${trainee.id}> - select anything they did **not** meet, then press Continue. Leave the selection empty if everything was met.`,
     components: [
       new ActionRowBuilder().addComponents(checklistSelect),
       new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`stafftraining_checklist_continue_${session.trainingId}_${trainee.id}_${result}`).setLabel('Continue to scores').setStyle(ButtonStyle.Primary)),

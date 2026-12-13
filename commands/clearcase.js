@@ -6,7 +6,7 @@ const { requireConfiguredRole } = require('../utils/permissions');
 
 // FIX (automod cases could never be cleared):
 // The ID staff see for an approved automod action (alert panel + mod log,
-// e.g. AMOD-MXJ6QRF0) lives in the AutomodCase collection — the old version
+// e.g. AMOD-MXJ6QRF0) lives in the AutomodCase collection - the old version
 // of this command only searched ModCase, so every automod ID replied
 // "No case found matching ID ...". It now resolves BOTH collections:
 //   1. AutomodCase by caseId (the displayed automod ID)
@@ -42,7 +42,7 @@ module.exports = {
 
         // A still-pending automod case may have the member quarantined
         // (roles stripped). Clearing it is effectively a dismissal, so
-        // release the quarantine the same way the Dismiss button does —
+        // release the quarantine the same way the Dismiss button does -
         // otherwise deleting the record strands them quarantined forever.
         if (automodCase && automodCase.status === 'pending' && automodCase.quarantined) {
             try {

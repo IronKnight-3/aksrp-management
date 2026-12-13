@@ -25,7 +25,7 @@ client.once('clientReady', async () => {
         const seq = counterDoc?.botBuildSeq || 0;
         const commit = resolveBotCommit();
         const versionLabel = buildVersionLabel(seq, commit);
-        console.log(`[BotControl] Bot version ${versionLabel} (build ${seq}) — started ${startedAt.toISOString()}.`);
+        console.log(`[BotControl] Bot version ${versionLabel} (build ${seq}) - started ${startedAt.toISOString()}.`);
         let prevDeploy = null;
         await touchBotHeartbeat(hbGuildId, { botVersion: versionLabel, botStartedAt: startedAt, botBuildSeq: seq });
         try {
@@ -36,7 +36,7 @@ client.once('clientReady', async () => {
           const stale = await BotDeployModel.find({ guildId: hbGuildId }).sort({ startedAt: -1 }).skip(200).select('_id').lean();
           if (stale.length) await BotDeployModel.deleteMany({ _id: { $in: stale.map((d) => d._id) } });
         } catch (e) { console.warn('[ready] BotDeploy write failed:', e.message); }
-        // Deploy confirmation DM to the server owner — no need to watch
+        // Deploy confirmation DM to the server owner - no need to watch
         // the host console after every push. Fires on the first tracked
         // boot, on a known commit change, or after real downtime
         // (>2 min since the last heartbeat = deploy/restart, not a
@@ -57,10 +57,10 @@ client.once('clientReady', async () => {
                 const prevLabel = prev?.botVersion && prev.botVersion !== 'unknown' ? prev.botVersion : null;
                 const lines = [
                   '# Bot updated',
-                  `Version \`${versionLabel}\` is live${prevLabel ? ` (previously \`${prevLabel}\`)` : ''}. Startup complete — heartbeat OK.`,
+                  `Version \`${versionLabel}\` is live${prevLabel ? ` (previously \`${prevLabel}\`)` : ''}. Startup complete - heartbeat OK.`,
                 ];
-                if (commit !== 'unknown') lines.push(`Commit \`${String(commit).slice(0, 7)}\` — previous deploy \`${prevDeploy?.commit && prevDeploy.commit !== 'unknown' ? String(prevDeploy.commit).slice(0, 7) : 'unknown'}\`.`);
-                if (missing?.length) lines.push(`**Banner warning:** ${missing.length} seed banner(s) not found in the banner channel (${missing.join(', ')}) — galleries using them may disappear.`);
+                if (commit !== 'unknown') lines.push(`Commit \`${String(commit).slice(0, 7)}\` - previous deploy \`${prevDeploy?.commit && prevDeploy.commit !== 'unknown' ? String(prevDeploy.commit).slice(0, 7) : 'unknown'}\`.`);
+                if (missing?.length) lines.push(`**Banner warning:** ${missing.length} seed banner(s) not found in the banner channel (${missing.join(', ')}) - galleries using them may disappear.`);
                 const payload = { components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))], flags: MessageFlags.IsComponentsV2 };
                 let sent = false;
                 for (let attempt = 1; attempt <= 2 && !sent; attempt++) {
@@ -220,7 +220,7 @@ client.once('clientReady', async () => {
           )
           .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
           .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(`**Status:** Reload complete — all systems online.`)
+            new TextDisplayBuilder().setContent(`**Status:** Reload complete - all systems online.`)
           );
 
         await message.edit({ components: [completeContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);

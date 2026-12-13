@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const StaffFeedbackSchema = new mongoose.Schema({
   feedbackId: { type: String, required: true, unique: true },
   staffId: { type: String, required: true },
-  // Kept for anti-abuse tracking/audit only — never rendered in the public
+  // Kept for anti-abuse tracking/audit only - never rendered in the public
   // feedback embed. Feedback is anonymous by design so people are honest
   // instead of worried about retaliation.
   submitterId: { type: String, required: true },

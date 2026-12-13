@@ -16,7 +16,7 @@ const hazardEmoji = '<:hazard:1516053028258451456>';
 // Best-effort fetch of a channel's history, paginating in batches of 100
 // (Discord's per-call limit), up to `maxMessages` as a hard cap. Stops as
 // soon as every user ID in `remainingIds` has been found (removing them from
-// the set as they're seen) — since MessageStats now covers most members
+// the set as they're seen) - since MessageStats now covers most members
 // most of the time, this usually means zero or one API call instead of
 // unconditionally fetching up to 1000 messages (~10 calls) on every run.
 async function fetchChannelHistoryUntilCovered(channel, remainingIds, maxMessages = 1000) {
@@ -47,7 +47,7 @@ async function fetchChannelHistoryUntilCovered(channel, remainingIds, maxMessage
       if (batch.size < 100) break; // reached the start of the channel
     }
   } catch {
-    // Return whatever was found before the failure — partial data is fine.
+    // Return whatever was found before the failure - partial data is fine.
   }
 
   return found;
@@ -74,7 +74,7 @@ module.exports = {
     const targetRole = interaction.options.getRole('role');
 
     try {
-      // guild.members.fetch() has no `role` filter option — passing one is
+      // guild.members.fetch() has no `role` filter option - passing one is
       // silently ignored and just returns every member in the server (same
       // quirk already documented in rolemembers.js). Fetch everyone, then
       // filter down to actual role holders client-side.
@@ -106,7 +106,7 @@ module.exports = {
         }
       }
 
-      // Supplementary scan of this channel's history — but only for members
+      // Supplementary scan of this channel's history - but only for members
       // MessageStats doesn't already have data for, and stopping as soon as
       // all of them are found (capped at 1000 messages either way). Once
       // MessageStats has matured, this typically means zero API calls at
@@ -124,7 +124,7 @@ module.exports = {
       }
 
       if (process.env.DEBUG_MESSAGE_TRACKING === 'true') {
-        // TEMP DIAGNOSTIC LOGGING — prints exactly where each member's
+        // TEMP DIAGNOSTIC LOGGING - prints exactly where each member's
         // "last activity" timestamp came from, to trace the reported mismatch.
         // Set DEBUG_MESSAGE_TRACKING=false in your .env to silence this.
         console.log('--- activity-report trace ---');
@@ -141,7 +141,7 @@ module.exports = {
       const roster = [];
 
       // Anyone currently on an approved LOA is exempt from this activity
-      // report — one query up front instead of an await per member.
+      // report - one query up front instead of an await per member.
       const now2 = new Date();
       const loaExemptIds = new Set(
         (await LeaveOfAbsence.find({
@@ -186,7 +186,7 @@ module.exports = {
       });
 
       // LOA-exempt members are shown in the roster but excluded from the
-      // percentage breakdown — they didn't go inactive, they're on approved
+      // percentage breakdown - they didn't go inactive, they're on approved
       // leave, so counting them would understate the real activity rate.
       const total = filteredMembers.size - onLOA;
       const p7 = total > 0 ? ((r7 / total) * 100).toFixed(1) : '0.0';
@@ -228,7 +228,7 @@ module.exports = {
           .addTextDisplayComponents(
             new TextDisplayBuilder().setContent(
               `## Chat Activity Recency Analysis\n` +
-              `**Targeted Roster:** <@&${targetRole.id}>  |  **Total Members:** \`${filteredMembers.size}\`${onLOA > 0 ? ` *(${onLOA} exempt — on LOA)*` : ''}\n\n` +
+              `**Targeted Roster:** <@&${targetRole.id}>  |  **Total Members:** \`${filteredMembers.size}\`${onLOA > 0 ? ` *(${onLOA} exempt - on LOA)*` : ''}\n\n` +
               `### Activity Stages & Percentages\n` +
               `<:_active:1516101614229000212> **1-7 Days**: \`${r7}\` members (${p7}%)\n` +
               `<:WIFI:1509564205131628704> **7-21 Days**: \`${r21}\` members (${p21}%)\n` +

@@ -17,7 +17,7 @@ module.exports = {
       sub.setName('request')
         .setDescription('Submit a new Leave of Absence request.')
         .addIntegerOption(o => o.setName('days').setDescription(`Duration in days (minimum ${loa.MIN_LOA_DAYS})`).setRequired(true).setMinValue(loa.MIN_LOA_DAYS))
-        .addStringOption(o => o.setName('reason').setDescription('Why you need the time off — be specific').setRequired(true)))
+        .addStringOption(o => o.setName('reason').setDescription('Why you need the time off - be specific').setRequired(true)))
     .addSubcommand(sub => sub.setName('status').setDescription('Check your current or pending LOA status.'))
     .addSubcommand(sub => sub.setName('active').setDescription('See everyone currently on or pending an LOA.'))
     .addSubcommand(sub =>
@@ -49,7 +49,7 @@ module.exports = {
       return interaction.editReply({
         components: [statusContainer(
           current.status === 'approved' ? 0x57F287 : 0xFEE75C,
-          `${loa.LOA_EMOJI} LOA — ${current.status === 'approved' ? 'Approved' : 'Pending Review'}`,
+          `${loa.LOA_EMOJI} LOA - ${current.status === 'approved' ? 'Approved' : 'Pending Review'}`,
           `> **Duration:** ${current.days} day${current.days === 1 ? '' : 's'}\n` +
           `> **Starts:** ${loa.formatTimestamp(current.startsAt)}\n` +
           `> **Ends:** ${loa.formatTimestamp(current.endsAt)}\n` +
@@ -88,12 +88,12 @@ module.exports = {
       const lines = [];
       if (approved.length) {
         lines.push('**Currently On LOA**');
-        lines.push(...approved.map(r => `<@${r.discordId}> — ${loa.formatTimestamp(r.startsAt)} through ${loa.formatTimestamp(r.endsAt)}`));
+        lines.push(...approved.map(r => `<@${r.discordId}> - ${loa.formatTimestamp(r.startsAt)} through ${loa.formatTimestamp(r.endsAt)}`));
       }
       if (pending.length) {
         if (lines.length) lines.push('');
         lines.push('**Pending Review**');
-        lines.push(...pending.map(r => `<@${r.discordId}> — requested ${loa.formatTimestamp(r.requestedAt)} (${r.days} day${r.days === 1 ? '' : 's'})`));
+        lines.push(...pending.map(r => `<@${r.discordId}> - requested ${loa.formatTimestamp(r.requestedAt)} (${r.days} day${r.days === 1 ? '' : 's'})`));
       }
 
       return interaction.editReply({
@@ -125,14 +125,14 @@ module.exports = {
       const lines = records.map(r => {
         const dateStr = `<t:${Math.floor(r.requestedAt.getTime() / 1000)}:d>`;
         const label = statusLabel[r.status] || r.status;
-        const suffix = r.status === 'denied' && r.denyReason ? ` — ${r.denyReason}` : '';
-        return `${dateStr} — **${r.days} day${r.days === 1 ? '' : 's'}** — ${label}${suffix}`;
+        const suffix = r.status === 'denied' && r.denyReason ? ` - ${r.denyReason}` : '';
+        return `${dateStr} - **${r.days} day${r.days === 1 ? '' : 's'}** - ${label}${suffix}`;
       });
 
       return interaction.editReply({
         components: [statusContainer(
           0x5865F2,
-          `${loa.LOA_EMOJI} LOA History — ${target.username}`,
+          `${loa.LOA_EMOJI} LOA History - ${target.username}`,
           `${lines.join('\n')}\n\n-# Showing the ${records.length} most recent record(s).`
         )],
         flags: MessageFlags.IsComponentsV2

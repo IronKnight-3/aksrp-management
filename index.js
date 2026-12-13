@@ -36,7 +36,7 @@ require('./core/infractionSweep');
 
 // client.login() hits Discord's network to authenticate, and container
 // hosts (Wispbyte etc.) sometimes have DNS not fully warmed up yet at the
-// exact moment the process starts — a transient `getaddrinfo EAI_AGAIN
+// exact moment the process starts - a transient `getaddrinfo EAI_AGAIN
 // discord.com` here doesn't mean anything is actually wrong, it just means
 // the lookup needs to be retried a few seconds later. Retrying beats
 // crashing the whole bot over a one-off DNS blip.
@@ -67,7 +67,7 @@ async function loginWithRetry(token, attempt = 1) {
   try {
     await initIntegratedModules();
   } catch (err) {
-    // Module init genuinely failed (bad module code, bad config) — this is
+    // Module init genuinely failed (bad module code, bad config) - this is
     // a real bug, not a network blip, so it's still fatal, but now it's
     // labeled correctly instead of getting blamed on login errors below.
     console.error('Failed to initialize integrated modules:', err);

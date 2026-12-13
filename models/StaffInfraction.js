@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 // One document per staff infraction (see utils/infractions.js for all the
-// rules). "Staff" infractions only — separate from ModCase, which is about
+// rules). "Staff" infractions only - separate from ModCase, which is about
 // regular server members.
 //
 // type:   warning | strike | suspension | investigation | termination

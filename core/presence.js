@@ -1,7 +1,7 @@
 const { ActivityType, botState, client } = require('./shared');
 
 // ── Rotating presence ────────────────────────────────────────────────────
-// Discord's bot activity/presence text is plain text only — unlike every
+// Discord's bot activity/presence text is plain text only - unlike every
 // other place in this bot, it does NOT render custom server emoji tags
 // (<:name:id>), so this is a deliberate, narrowly-scoped exception to the
 // "no raw unicode emoji" rule: real Unicode emoji are the only kind that

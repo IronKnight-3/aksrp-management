@@ -6,7 +6,7 @@ const TRAINEE_ROLE_ID = '1459609014852784441'; // Trainee (entry staff)
 const STAFF_TEAM_ROLE_ID = '1459609014865236034'; // Staff Team
 // Discord roles that count as "part of the staff team" for auto-accept.
 // (Previously the gate was the Trainee role alone, so anyone promoted
-// past Trainee — role removed — was silently skipped forever.)
+// past Trainee - role removed - was silently skipped forever.)
 const STAFF_GATE_ROLE_IDS = [
   TRAINEE_ROLE_ID,
   STAFF_TEAM_ROLE_ID,
@@ -48,7 +48,7 @@ async function syncRank(discordId, discordRoleId, action = 'promote') {
   const robloxId = verifyData.robloxId;
 
   try {
-    // CEL filter syntax: user == 'users/<id>' (single quotes — the
+    // CEL filter syntax: user == 'users/<id>' (single quotes - the
     // old double-quoted form is a parse error and every rank sync
     // failed at the Fetch Member step).
     const memberUrl = `https://apis.roblox.com/cloud/v2/groups/${GROUP_ID}/memberships?filter=${encodeURIComponent(`user == 'users/${robloxId}'`)}`;
@@ -115,7 +115,7 @@ async function processJoinRequests(client) {
       const reqUrl = `https://apis.roblox.com/cloud/v2/groups/${GROUP_ID}/join-requests?pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
       const res = await fetch(reqUrl, { headers: { 'x-api-key': API_KEY } });
       if (!res.ok) {
-        if (page === 0) console.error(`[Roblox Group] Could not list join requests (HTTP ${res.status}): ${(await res.text().catch(() => '')).slice(0, 300)} — check ROBLOX_API_KEY has Groups access for group ${GROUP_ID}.`);
+        if (page === 0) console.error(`[Roblox Group] Could not list join requests (HTTP ${res.status}): ${(await res.text().catch(() => '')).slice(0, 300)} - check ROBLOX_API_KEY has Groups access for group ${GROUP_ID}.`);
         break;
       }
       const data = await res.json().catch(() => ({}));
@@ -141,7 +141,7 @@ async function processJoinRequests(client) {
       if (!heldGateRole) continue;
 
       // 4. Accept the join request. request.path is the full resource
-      // name ("groups/<id>/join-requests/<id>") — strip the leading
+      // name ("groups/<id>/join-requests/<id>") - strip the leading
       // groups/<id>/ so the URL is correct however the shape comes back.
       // (The old code kept it, doubling the prefix → every accept 404'd
       // silently.)
@@ -153,10 +153,10 @@ async function processJoinRequests(client) {
       });
 
       if (!acceptRes.ok) {
-        console.error(`[Roblox Group] Accept failed for ${member.user.tag} (${robloxId}) — HTTP ${acceptRes.status}: ${(await acceptRes.text().catch(() => '')).slice(0, 300)}`);
+        console.error(`[Roblox Group] Accept failed for ${member.user.tag} (${robloxId}) - HTTP ${acceptRes.status}: ${(await acceptRes.text().catch(() => '')).slice(0, 300)}`);
         continue;
       }
-      console.log(`[Roblox Group] Auto-accepted join request for ${member.user.tag} (${robloxId}) — staff role ${heldGateRole}.`);
+      console.log(`[Roblox Group] Auto-accepted join request for ${member.user.tag} (${robloxId}) - staff role ${heldGateRole}.`);
 
       // 5. Rank them to match their highest staff-team Discord role
       // (Trainee → Staff Team entry rank). Result is logged, not swallowed.
@@ -180,10 +180,10 @@ async function processJoinRequests(client) {
 
 function startGroupJoinPoller(client) {
   if (!API_KEY) {
-    console.warn(`[Roblox Group] ROBLOX_API_KEY is not set on the bot host — staff join-request auto-accept is DISABLED. Set a Roblox Open Cloud API key with Groups access for group ${GROUP_ID} in the bot env.`);
+    console.warn(`[Roblox Group] ROBLOX_API_KEY is not set on the bot host - staff join-request auto-accept is DISABLED. Set a Roblox Open Cloud API key with Groups access for group ${GROUP_ID} in the bot env.`);
     return;
   }
-  console.log('[Roblox Group] Join request poller started (every 2 min) — auto-accepting verified staff-team members.');
+  console.log('[Roblox Group] Join request poller started (every 2 min) - auto-accepting verified staff-team members.');
   setTimeout(() => processJoinRequests(client).catch(() => null), 15000);
   setInterval(() => processJoinRequests(client).catch(() => null), 2 * 60 * 1000); // Check every 2 minutes
 }

@@ -29,7 +29,7 @@ function formatHistoryLine(guild, record, botUserId) {
   const promoterLabel = isAutomatic ? 'Automatic (shift quota)' : `<@${record.promotedById}>`;
   const overrideNote = record.cooldownOverridden ? ' *(cooldown override)*' : '';
   return (
-    `${DOT} <t:${Math.floor(record.timestamp.getTime() / 1000)}:D> — **${record.oldRankName || 'None'}** → **${record.newRankName}**${overrideNote}\n` +
+    `${DOT} <t:${Math.floor(record.timestamp.getTime() / 1000)}:D> - **${record.oldRankName || 'None'}** → **${record.newRankName}**${overrideNote}\n` +
     `-# by ${promoterLabel} · ${record.reason || 'No reason given'}\n` +
     `-# ${announcementLink(guild, record)}`
   );
@@ -42,7 +42,7 @@ function buildHistoryContainer(guild, targetUser, records, botUserId, note = nul
 
   return new ContainerBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `### Promotion History — ${targetUser.tag}\n` +
+      `### Promotion History - ${targetUser.tag}\n` +
       `-# Showing up to the ${HISTORY_LIMIT} most recent` +
       (note ? `\n\n${note}` : '') +
       `\n\n${body}`
@@ -62,7 +62,7 @@ module.exports = {
   async execute(interaction) {
     const isGuildOwner = interaction.user.id === interaction.guild.ownerId;
 
-    // Same access requirement as /promote itself — see hasPromoteAccess's
+    // Same access requirement as /promote itself - see hasPromoteAccess's
     // doc comment for why this is deliberately shared rather than
     // duplicated.
     if (!hasPromoteAccess(interaction.member, isGuildOwner)) {
@@ -83,7 +83,7 @@ module.exports = {
     const container = buildHistoryContainer(interaction.guild, targetUser, records, interaction.client.user.id);
 
     if (!records.length) {
-      // Nothing to void — just show the (empty) history, no button.
+      // Nothing to void - just show the (empty) history, no button.
       return interaction.editReply({ components: [container], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     }
 
@@ -98,7 +98,7 @@ module.exports = {
     // Self-contained button -> modal -> void flow, scoped to this one panel
     // (same "collector on the reply message" approach as utils/confirm.js's
     // requestConfirmation, rather than routing through index.js's central
-    // customId router — keeps everything promotion-related in one file).
+    // customId router - keeps everything promotion-related in one file).
     let buttonInteraction;
     try {
       buttonInteraction = await panelMessage.awaitMessageComponent({
@@ -106,10 +106,10 @@ module.exports = {
         time: BUTTON_TIMEOUT_MS
       });
     } catch {
-      // Timed out with nobody clicking — leave the history visible, just
+      // Timed out with nobody clicking - leave the history visible, just
       // drop the now-inert button instead of leaving a stale one behind.
       return interaction.editReply({
-        components: [buildHistoryContainer(interaction.guild, targetUser, records, interaction.client.user.id, '-# This panel has expired — re-run the command to void a promotion.')],
+        components: [buildHistoryContainer(interaction.guild, targetUser, records, interaction.client.user.id, '-# This panel has expired - re-run the command to void a promotion.')],
         flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
         allowedMentions: { parse: [] }
       }).catch(() => null);
@@ -137,7 +137,7 @@ module.exports = {
       });
     } catch {
       return interaction.editReply({
-        components: [buildHistoryContainer(interaction.guild, targetUser, records, interaction.client.user.id, '-# Void cancelled — no reason was submitted in time.')],
+        components: [buildHistoryContainer(interaction.guild, targetUser, records, interaction.client.user.id, '-# Void cancelled - no reason was submitted in time.')],
         flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
         allowedMentions: { parse: [] }
       }).catch(() => null);
@@ -146,7 +146,7 @@ module.exports = {
     const reason = modalSubmit.fields.getTextInputValue(VOID_REASON_INPUT_ID);
 
     // Re-fetch rather than trusting the list captured when the panel was
-    // opened — the "most recent" promotion could theoretically have
+    // opened - the "most recent" promotion could theoretically have
     // changed in the time it took to click the button and fill the modal.
     const freshestPromotion = await Promotion.findOne({ guildId: interaction.guild.id, discordId: targetUser.id })
       .sort({ timestamp: -1 });
@@ -180,8 +180,8 @@ module.exports = {
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `### ${CHECK} Promotion Voided\n` +
         `${targetUser}'s promotion to **${freshestPromotion.newRankName}** has been undone` +
-        (outcome.memberLeft ? ' — **they\'ve left the server**, so only the record was removed; no roles were changed.' : '.') +
-        (outcome.memberLeft || outcome.dmSent ? '' : '\n-# Could not DM them — they may have DMs closed.')
+        (outcome.memberLeft ? ' - **they\'ve left the server**, so only the record was removed; no roles were changed.' : '.') +
+        (outcome.memberLeft || outcome.dmSent ? '' : '\n-# Could not DM them - they may have DMs closed.')
       ));
 
     return modalSubmit.update({ components: [resultContainer], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });

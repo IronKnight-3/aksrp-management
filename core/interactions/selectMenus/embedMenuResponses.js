@@ -1,7 +1,7 @@
 // Generic select-menu handler for Embed Editor menus: when an option has
 // an "On select, show a message" response saved by the dashboard (keyed by
 // the menu's Custom ID + option value), reply with that stored V2 message.
-// Registered LAST in selectMenuHandlers — every specific handler gets first
+// Registered LAST in selectMenuHandlers - every specific handler gets first
 // crack; this only fires when nothing above claimed the interaction.
 const { MessageFlags } = require('discord.js');
 const EmbedMenuResponse = require('../../../models/EmbedMenuResponse');

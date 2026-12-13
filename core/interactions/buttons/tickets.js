@@ -56,7 +56,7 @@ module.exports = [
           await tickets.resolveSpeakRequest(interaction.guild, ticketId, requesterId, approve);
           await interaction.message.edit({
             components: [new ContainerBuilder().addTextDisplayComponents(
-              new TextDisplayBuilder().setContent(`${approve ? '<a:checkmark:1482036290022015014> Allowed' : '<a:xmark:1482372774684000306> Denied'} — <@${requesterId}> ${approve ? 'can now speak in this ticket.' : 'was not granted access.'}`)
+              new TextDisplayBuilder().setContent(`${approve ? '<a:checkmark:1482036290022015014> Allowed' : '<a:xmark:1482372774684000306> Denied'} - <@${requesterId}> ${approve ? 'can now speak in this ticket.' : 'was not granted access.'}`)
             )],
             flags: MessageFlags.IsComponentsV2
           }).catch(() => null);
@@ -142,7 +142,7 @@ module.exports = [
             return interaction.reply({ content: 'Only the ticket opener can approve this.', flags: MessageFlags.Ephemeral });
           }
           if (ticket.restrictedOpener) {
-            return interaction.reply({ content: 'This ticket is part of a staff investigation — only staff can close it.', flags: MessageFlags.Ephemeral });
+            return interaction.reply({ content: 'This ticket is part of a staff investigation - only staff can close it.', flags: MessageFlags.Ephemeral });
           }
 
           await interaction.deferUpdate();
@@ -153,7 +153,7 @@ module.exports = [
           await interaction.message.edit({
             components: [new ContainerBuilder().addTextDisplayComponents(
               new TextDisplayBuilder().setContent(result.ok
-                ? `<a:checkmark:1482036290022015014> <@${ticket.openerId}> approved the close — this ticket is now closing.`
+                ? `<a:checkmark:1482036290022015014> <@${ticket.openerId}> approved the close - this ticket is now closing.`
                 : `<a:xmark:1482372774684000306> ${result.error}`)
             )],
             flags: MessageFlags.IsComponentsV2
@@ -169,7 +169,7 @@ module.exports = [
             return interaction.reply({ content: 'Only the ticket opener can deny this.', flags: MessageFlags.Ephemeral });
           }
           if (ticket.restrictedOpener) {
-            return interaction.reply({ content: 'This ticket is part of a staff investigation — only staff can manage it.', flags: MessageFlags.Ephemeral });
+            return interaction.reply({ content: 'This ticket is part of a staff investigation - only staff can manage it.', flags: MessageFlags.Ephemeral });
           }
 
           await interaction.deferUpdate();
@@ -177,7 +177,7 @@ module.exports = [
           await interaction.message.edit({
             components: [new ContainerBuilder().addTextDisplayComponents(
               new TextDisplayBuilder().setContent(result.ok
-                ? `<a:xmark:1482372774684000306> <@${ticket.openerId}> denied the close request — this ticket stays open.`
+                ? `<a:xmark:1482372774684000306> <@${ticket.openerId}> denied the close request - this ticket stays open.`
                 : `<a:xmark:1482372774684000306> ${result.error}`)
             )],
             flags: MessageFlags.IsComponentsV2
@@ -252,7 +252,7 @@ module.exports = [
         }
       } catch (err) {
         console.error('Ticket button handler fault:', err);
-        const payload = { content: 'Something went wrong handling that — check console.', flags: MessageFlags.Ephemeral };
+        const payload = { content: 'Something went wrong handling that - check console.', flags: MessageFlags.Ephemeral };
         if (interaction.deferred || interaction.replied) return interaction.editReply(payload).catch(() => null);
         return interaction.reply(payload).catch(() => null);
       }

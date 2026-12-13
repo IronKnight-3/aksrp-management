@@ -2,13 +2,13 @@
 //
 // Staff request an LOA with a reason + duration (minimum 7 days). Vague or
 // too-short reasons ("School", "Busy") are auto-rejected before a reviewer
-// ever sees them — this is a deterministic heuristic (length + a blocklist
+// ever sees them - this is a deterministic heuristic (length + a blocklist
 // of common one-word non-answers), not an AI classifier, since the bot has
 // no LLM API wired up anywhere else in the codebase to reuse.
 //
 // Anything that clears the heuristic gets posted to the LOA channel pinging
 // the reviewer role, with Approve/Deny buttons. The window (start/end) is
-// fixed at request time — not at approval time — so what the requester sees
+// fixed at request time - not at approval time - so what the requester sees
 // in their DM always matches what the reviewer approved.
 
 const { ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
@@ -23,7 +23,7 @@ const LOA_EMOJI = '<:clock_var_2:1515840425628270653>';
 const MIN_REASON_LENGTH = 20;
 const MIN_REASON_WORDS = 4;
 // Exact-match (after trim/lowercase/punctuation-strip) vague reasons that
-// get auto-rejected regardless of length — catches "School." or "School!"
+// get auto-rejected regardless of length - catches "School." or "School!"
 // without false-flagging a genuinely detailed reason that merely mentions
 // one of these words.
 const VAGUE_REASON_BLOCKLIST = new Set([
@@ -47,10 +47,10 @@ function checkReasonQuality(reason) {
   const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
 
   if (VAGUE_REASON_BLOCKLIST.has(normalized)) {
-    return `"${trimmed}" isn't specific enough on its own — give a bit more detail about why you need the time off.`;
+    return `"${trimmed}" isn't specific enough on its own - give a bit more detail about why you need the time off.`;
   }
   if (trimmed.length < MIN_REASON_LENGTH || wordCount < MIN_REASON_WORDS) {
-    return `Your reason is too short (${wordCount} word${wordCount === 1 ? '' : 's'}) — please explain a bit further.`;
+    return `Your reason is too short (${wordCount} word${wordCount === 1 ? '' : 's'}) - please explain a bit further.`;
   }
   return null;
 }
@@ -77,7 +77,7 @@ async function isOnApprovedLOA(guildId, discordId) {
 
 /**
  * True if any part of [weekStart, weekEnd) overlaps an approved LOA for
- * this user — used by the weekly quota summary so someone isn't dinged for
+ * this user - used by the weekly quota summary so someone isn't dinged for
  * a week they were only partially covered for.
  */
 async function hasApprovedLOAOverlappingWeek(guildId, discordId, weekStart, weekEnd) {
@@ -111,11 +111,11 @@ function buildRequestContainer(loa) {
  * pending or currently-approved LOA.
  */
 /**
- * Mongo filter for "this person's currently relevant LOA" — pending
+ * Mongo filter for "this person's currently relevant LOA" - pending
  * (always relevant), or approved AND not yet past its end date. An
  * approved LOA that already ended (naturally, or via End Early) should
  * stop showing up as "current" even though its status field is still
- * 'approved' — status only changes for denial/cancellation, not for
+ * 'approved' - status only changes for denial/cancellation, not for
  * reaching/being pushed past its own end date.
  */
 function currentLoaFilter(guildId, discordId) {
@@ -183,7 +183,7 @@ async function submitRequest(client, guild, { discordId, reason, days }) {
       await loa.save();
     }
   } else {
-    console.error(`LOA request channel ${LOA_REQUEST_CHANNEL_ID} could not be fetched — request ${loa._id} was saved but not posted.`);
+    console.error(`LOA request channel ${LOA_REQUEST_CHANNEL_ID} could not be fetched - request ${loa._id} was saved but not posted.`);
   }
 
   const user = await client.users.fetch(discordId).catch(() => null);
@@ -212,7 +212,7 @@ async function updateRequestMessage(guild, loa, resultLabel, accentColor) {
 
   const container = buildRequestContainer(loa)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `-# **${resultLabel}** by <@${loa.reviewerId}>${loa.denyReason ? ` — ${loa.denyReason}` : ''}`
+      `-# **${resultLabel}** by <@${loa.reviewerId}>${loa.denyReason ? ` - ${loa.denyReason}` : ''}`
     ));
 
   await channel.messages.edit(loa.requestMessageId, {
@@ -238,7 +238,7 @@ async function approveRequest(client, guild, loaId, reviewerId) {
       console.error(`Failed to assign LOA role to ${loa.discordId}:`, err.message);
     });
   } else {
-    console.log(`[LOA] Approved LOA for ${loa.discordId}, but they aren't currently a guild member — role not assigned.`);
+    console.log(`[LOA] Approved LOA for ${loa.discordId}, but they aren't currently a guild member - role not assigned.`);
   }
 
   await updateRequestMessage(guild, loa, 'Approved', 0x57F287);
@@ -311,7 +311,7 @@ async function endEarly(guild, loaId, discordId) {
   // End LOA Early button, a termination, ...), so an unexpected early end can
   // be traced from the console.
   const caller = (new Error().stack.split('\n')[2] || 'unknown caller').trim();
-  console.log(`[LOA] Ending LOA ${loaId} for ${discordId} early (was due to end ${record.endsAt.toISOString()}) — called from: ${caller}`);
+  console.log(`[LOA] Ending LOA ${loaId} for ${discordId} early (was due to end ${record.endsAt.toISOString()}) - called from: ${caller}`);
 
   record.endsAt = new Date();
   await record.save();
@@ -327,7 +327,7 @@ async function endEarly(guild, loaId, discordId) {
 }
 
 /**
- * Builds the /loa manage control panel — current LOA status plus buttons
+ * Builds the /loa manage control panel - current LOA status plus buttons
  * for whatever action applies (request / cancel pending / end early).
  */
 async function buildManagePanel(guild, discordId) {
@@ -336,7 +336,7 @@ async function buildManagePanel(guild, discordId) {
   let statusLine = 'No active or pending LOA.';
   if (current) {
     statusLine = current.status === 'approved'
-      ? `Approved — ${formatTimestamp(current.startsAt)} through ${formatTimestamp(current.endsAt)}`
+      ? `Approved - ${formatTimestamp(current.startsAt)} through ${formatTimestamp(current.endsAt)}`
       : `Pending review (requested ${formatTimestamp(current.requestedAt)})`;
   }
 
@@ -360,14 +360,14 @@ async function buildManagePanel(guild, discordId) {
 
 /**
  * Finds approved LOAs that have naturally reached their end date (still
- * status 'approved' — nothing changes status on expiry, see
+ * status 'approved' - nothing changes status on expiry, see
  * currentLoaFilter's comment) and removes the LOA role + sends a
  * welcome-back DM. Call this periodically; it's idempotent since a member
  * who already lost the role is just a no-op `roles.remove` call.
  *
  * Old approved LOAs stay 'approved' forever, so someone with a past LOA AND
  * a current one has an "expired" record in the list too. They are skipped
- * here — otherwise the sweep would strip the LOA role (and send "Welcome
+ * here - otherwise the sweep would strip the LOA role (and send "Welcome
  * Back") from a brand-new LOA minutes after it was approved.
  */
 async function sweepExpiredLOAs(client, guild) {
@@ -382,7 +382,7 @@ async function sweepExpiredLOAs(client, guild) {
     // expired records they have accumulated.
     if (welcomedBack.has(record.discordId)) continue;
     // Still covered by ANY other approved LOA that hasn't ended (even a
-    // future-dated one — the role on the member belongs to that LOA, not
+    // future-dated one - the role on the member belongs to that LOA, not
     // to this expired record)? Then this old record is irrelevant.
     const stillCovered = await LeaveOfAbsence.findOne({
       guildId: guild.id, discordId: record.discordId, status: 'approved',
@@ -392,7 +392,7 @@ async function sweepExpiredLOAs(client, guild) {
 
     const member = await guild.members.fetch(record.discordId).catch(() => null);
     if (member?.roles.cache.has(LOA_ROLE_ID)) {
-      console.log(`[LOA] LOA ${record._id} for ${record.discordId} reached its end date (${record.endsAt.toISOString()}) — removing LOA role.`);
+      console.log(`[LOA] LOA ${record._id} for ${record.discordId} reached its end date (${record.endsAt.toISOString()}) - removing LOA role.`);
       await member.roles.remove(LOA_ROLE_ID, 'LOA period ended').catch(err => {
         console.error(`Failed to remove expired LOA role from ${record.discordId}:`, err.message);
       });
@@ -410,7 +410,7 @@ async function sweepExpiredLOAs(client, guild) {
   }
 }
 
-// DMs staff whose approved LOA ends within 24h (once per LOA —
+// DMs staff whose approved LOA ends within 24h (once per LOA -
 // reminderSentAt guards re-sends on the 10-minute sweep). LOAs auto-end
 // via sweepExpiredLOAs, so there are no overdue returns to chase; this
 // is purely a heads-up the day before quota tracking resumes.
@@ -432,7 +432,7 @@ async function remindEndingSoonLOAs(client, guild) {
       const endTs = Math.floor(new Date(record.endsAt).getTime() / 1000);
       const dmContainer = new ContainerBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-          `# ${LOA_EMOJI} LOA ending soon\nYour Leave of Absence ends <t:${endTs}:F> (<t:${endTs}:R>). Quota tracking resumes automatically after it ends — no action needed unless you want to return early.`
+          `# ${LOA_EMOJI} LOA ending soon\nYour Leave of Absence ends <t:${endTs}:F> (<t:${endTs}:R>). Quota tracking resumes automatically after it ends - no action needed unless you want to return early.`
         ));
       await user.send({ components: [dmContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
     }

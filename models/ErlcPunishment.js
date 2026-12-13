@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// ERLC in-game punishments — warnings, kicks, bans, and BOLOs (ban requests
+// ERLC in-game punishments - warnings, kicks, bans, and BOLOs (ban requests
 // pending staff approval). Kept as its own collection, separate from the
 // Discord-side ModCase model, since these originate from in-game commands
 // against Roblox accounts rather than Discord moderation actions.

@@ -43,8 +43,8 @@ function buildAnnouncementContainer(content, pingType = 'none') {
 }
 
 // Groq's "Compound" models have live web search built directly into the
-// hosted inference (no separate search API/key needed — just the same
-// GROQ_API_KEY this bot already uses) — that's what lets the announcement
+// hosted inference (no separate search API/key needed - just the same
+// GROQ_API_KEY this bot already uses) - that's what lets the announcement
 // writer actually look things up instead of writing from static training
 // knowledge. Verify this model slug against
 // https://console.groq.com/docs/model/compound-beta if announcements start
@@ -55,7 +55,7 @@ const RESEARCH_MODEL = process.env.GROQ_ANNOUNCEMENT_MODEL || 'compound-beta';
 const FALLBACK_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
 // Every custom emoji this bot's other commands already use in this exact
-// server — the AI is restricted to picking from this real, verified list
+// server - the AI is restricted to picking from this real, verified list
 // rather than inventing `<:name:id>` codes that don't exist here (which
 // would just render as broken text). Not every one of these fits an
 // announcement's tone; the prompt tells it to use judgment on which do.
@@ -74,24 +74,24 @@ const SERVER_EMOJIS = [
 
 const SYSTEM_PROMPT =
   `You are the dedicated announcement writer for  Arkansas State, an Emergency Response: ` +
-  `Liberty County (ER:LC) Roblox roleplay community on Discord — a serious, well-run staff team covering ` +
+  `Liberty County (ER:LC) Roblox roleplay community on Discord - a serious, well-run staff team covering ` +
   `police/fire/EMS roleplay, staff shifts, and community events. Every announcement you write is ONLY about ` +
   `this server: ER:LC gameplay/updates relevant to it, ASRP community news, events, staff/policy notices, ` +
   `or Roblox platform changes that actually affect it. Never write generic filler that could apply to any ` +
   `Discord server, and never invent server-specific details (event dates, staff names, exact numbers) that ` +
-  `weren't given to you or found via research — leave a clear placeholder like [DATE] instead of guessing.\n\n` +
-  `RESEARCH FIRST: if the announcement concerns something with real current facts behind it — an ER:LC/Roblox ` +
+  `weren't given to you or found via research - leave a clear placeholder like [DATE] instead of guessing.\n\n` +
+  `RESEARCH FIRST: if the announcement concerns something with real current facts behind it - an ER:LC/Roblox ` +
   `update, a game version, a real-world event, patch notes, or anything else that could be stale in your ` +
-  `training data — actually look it up before writing, and reflect what you actually found (version numbers, ` +
+  `training data - actually look it up before writing, and reflect what you actually found (version numbers, ` +
   `dates, specific changes) rather than vague generalities. If you can't find something concrete, say less ` +
   `about it rather than inventing specifics.\n\n` +
-  `TONE: Professional and polished — this represents the server's leadership. Confident and clear, never ` +
+  `TONE: Professional and polished - this represents the server's leadership. Confident and clear, never ` +
   `casual/meme-y, never overly salesy. Clean Discord markdown (## headers, **bold**, > quotes, bullet lists) ` +
   `structured so it's easy to skim.\n\n` +
-  `EMOJIS: You may use custom emojis to add life to the announcement, but ONLY exact codes from this list — ` +
+  `EMOJIS: You may use custom emojis to add life to the announcement, but ONLY exact codes from this list - ` +
   `never invent your own, since a made-up code just renders as broken text: ${SERVER_EMOJIS.join(' ')}. Use ` +
   `them sparingly and purposefully (a header icon, a bullet marker), not scattered everywhere.\n\n` +
-  `Return ONLY the announcement text itself — no preamble, no "here's your announcement", no commentary about ` +
+  `Return ONLY the announcement text itself - no preamble, no "here's your announcement", no commentary about ` +
   `what you searched for.`;
 
 async function generateAnnouncementWithGroq(prompt) {

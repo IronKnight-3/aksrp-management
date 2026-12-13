@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// One document per (rule, dedupeKey) fire — the engine checks this
+// One document per (rule, dedupeKey) fire - the engine checks this
 // before executing so each triggering event fires a rule exactly once
 // (a created ticket, a specific unclaimed ticket, an ending LOA, ...).
 const automationRunSchema = new mongoose.Schema({

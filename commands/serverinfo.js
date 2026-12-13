@@ -9,7 +9,7 @@ const {
     MediaGalleryItemBuilder
 } = require('discord.js');
 
-// Drop your banner image URLs in here — leave either one as an empty string
+// Drop your banner image URLs in here - leave either one as an empty string
 // to skip that banner. Note: TextDisplay content doesn't render markdown
 // images (`![alt](url)`), so real banners need to go through MediaGallery.
 const UPPER_BANNER_URL = 'https://cdn.discordapp.com/attachments/1459609025254527205/1576575038587404501/Arkansas-server-info.png?ex=6b0d6b6c&is=6b0c19ec&hm=ef2afe3f56f4a3830e652f00dfd084b18c1d2093a98c3908f310c0e499db56db&';

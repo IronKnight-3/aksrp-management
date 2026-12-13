@@ -56,7 +56,7 @@ module.exports = {
     if (botState.lastAntiNukeTrigger) {
       const { type, detail, timestamp } = botState.lastAntiNukeTrigger;
       const unix = Math.floor(timestamp / 1000);
-      antiNukeLine = `**${type}** — ${detail} (<t:${unix}:R>)`;
+      antiNukeLine = `**${type}** - ${detail} (<t:${unix}:R>)`;
     } else {
       antiNukeLine = 'None recorded since last restart';
     }

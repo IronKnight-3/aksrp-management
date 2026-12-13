@@ -10,12 +10,12 @@ const { AttachmentBuilder, AuditLogEvent, ChannelType, ContainerBuilder, Permiss
 
 function truncateText(str, max = 950) {
   if (!str) return '*(empty)*';
-  const clipped = str.length > max ? `${str.slice(0, max)}…` : str;
+  const clipped = str.length > max ? `${str.slice(0, max)}...` : str;
   return clipped.replace(/```/g, '\u200b`\u200b`\u200b`'); // defang stray code fences
 }
 
 // ── Audit-log attribution ────────────────────────────────────────────────
-// Gateway events (role added, channel edited, ...) don't say WHO did it —
+// Gateway events (role added, channel edited, ...) don't say WHO did it -
 // only the audit log does. These helpers find the matching audit entry
 // for an event (by type + target, with a short retry loop for Discord's
 // audit-log propagation delay) so log posts can name the executor and
@@ -175,8 +175,8 @@ client.on('messageUpdate', async (oldMessage, newMessage) => {
     if (!newMessage.guild || !author || author.bot) return;
     if (!oldMessage.partial && !newMessage.partial && oldMessage.content === newMessage.content) return; // not a text edit (embed load, reaction, etc)
 
-    const beforeText = oldMessage.partial ? '*(not cached — unavailable)*' : truncateText(oldMessage.content);
-    const afterText = newMessage.partial ? '*(not cached — unavailable)*' : truncateText(newMessage.content);
+    const beforeText = oldMessage.partial ? '*(not cached - unavailable)*' : truncateText(oldMessage.content);
+    const afterText = newMessage.partial ? '*(not cached - unavailable)*' : truncateText(newMessage.content);
 
     const container = new ContainerBuilder()
       .addTextDisplayComponents(
@@ -202,7 +202,7 @@ client.on('messageDelete', async (message) => {
   try {
     if (!message.guild || message.author?.bot) return;
 
-    const contentText = message.partial ? '*(not cached — unavailable)*' : truncateText(message.content);
+    const contentText = message.partial ? '*(not cached - unavailable)*' : truncateText(message.content);
     const attachments = message.attachments?.size
       ? `\n**Attachments:** ${message.attachments.map(a => a.url).join(', ')}`
       : '';
@@ -235,7 +235,7 @@ client.on('messageDeleteBulk', async (messages, channel) => {
     const transcriptLines = sorted.map(m => {
       const time = m.createdAt ? m.createdAt.toISOString() : 'unknown time';
       if (m.partial) {
-        return `[${time}] (uncached message, id: ${m.id}) — content unavailable`;
+        return `[${time}] (uncached message, id: ${m.id}) - content unavailable`;
       }
       const author = m.author ? `${m.author.tag} (${m.author.id})` : 'Unknown author';
       const content = m.content || '[no text content]';
@@ -256,7 +256,7 @@ client.on('messageDeleteBulk', async (messages, channel) => {
     const transcriptText = transcriptHeader + (transcriptLines.join('\n\n') || '(no message data available)');
     const MAX_TRANSCRIPT_CHARS = 7_000_000; // stays safely under Discord's 8MB non-boosted upload limit
     const finalTranscriptText = transcriptText.length > MAX_TRANSCRIPT_CHARS
-      ? transcriptText.slice(0, MAX_TRANSCRIPT_CHARS) + '\n\n[...truncated — transcript exceeded the maximum file size...]'
+      ? transcriptText.slice(0, MAX_TRANSCRIPT_CHARS) + '\n\n[...truncated - transcript exceeded the maximum file size...]'
       : transcriptText;
     const transcriptFile = new AttachmentBuilder(Buffer.from(finalTranscriptText, 'utf-8'), {
       name: `bulk-delete-${channel.id}-${Date.now()}.txt`
@@ -465,7 +465,7 @@ client.on('channelCreate', async (channel) => {
     if (!channel.guild) return;
     const eventAt = Date.now();
 
-    // Quarantine role lockdown — apply immediately to brand new channels
+    // Quarantine role lockdown - apply immediately to brand new channels
     // so there's never a window where the role has default (visible)
     // access before the next full sync catches it.
     lockdownChannel(channel).catch(err => console.error('[quarantineEnforcer] channelCreate lockdown fault:', err));
@@ -499,7 +499,7 @@ client.on('channelCreate', async (channel) => {
   }
 });
 
-// Separate, general-purpose delete log — distinct from the anti-nuke mass
+// Separate, general-purpose delete log - distinct from the anti-nuke mass
 // deletion watchdog above, which only fires/alerts once a threshold is hit.
 client.on('channelDelete', async (channel) => {
   try {
@@ -540,7 +540,7 @@ client.on('channelUpdate', async (oldChannel, newChannel) => {
     if (!newChannel.guild) return;
     const eventAt = Date.now();
 
-    // Quarantine role self-heal — if this update touched permission
+    // Quarantine role self-heal - if this update touched permission
     // overwrites and the quarantine role's lockdown no longer matches
     // (loosened accidentally or maliciously), reapply it immediately
     // rather than waiting for the next full sync.
@@ -637,7 +637,7 @@ client.on('roleDelete', async (role) => {
   }
 });
 
-// General role-attribute log — distinct from the anti-nuke dangerous
+// General role-attribute log - distinct from the anti-nuke dangerous
 // permission watchdog above, which only fires/alerts on a permission grant.
 client.on('roleUpdate', async (oldRole, newRole) => {
   try {
@@ -674,7 +674,7 @@ client.on('roleUpdate', async (oldRole, newRole) => {
   }
 });
 
-// Member role add/remove — a separate guildMemberUpdate listener (Node's
+// Member role add/remove - a separate guildMemberUpdate listener (Node's
 // EventEmitter supports several listeners per event, same as the existing
 // anti-nuke and nickname-log listeners above) since it's conceptually a
 // role event, matching "roles being added to ppl or removed" in the request.

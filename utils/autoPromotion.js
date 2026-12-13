@@ -1,7 +1,7 @@
 // Automatic quota-based promotions.
 //
 // Rule (per spec): each week, a staff member who met their shift quota
-// moves one step closer to an automatic promotion —
+// moves one step closer to an automatic promotion -
 //   - Below the High Rank Role (Administration Team and Moderation Team,
 //     plus Trainee): 1 week of met quota is enough.
 //   - At or above the High Rank Role (Internal Affairs Team, Management
@@ -9,7 +9,7 @@
 // A missed week resets the streak to 0; an approved-LOA week is skipped
 // entirely (neither builds nor breaks the streak).
 //
-// This promotes ONE step up the ladder per eligible week — within a team
+// This promotes ONE step up the ladder per eligible week - within a team
 // when there's room left in it, or across into the next team's
 // entry-level rank once someone hits the top of their current ladder (e.g.
 // Head Moderator -> Junior Administrator). See utils/ranks.js's
@@ -17,7 +17,7 @@
 // reaches automatically, no matter what, is Owners.
 //
 // Called once per (guild, week) from index.js's existing weekly shift
-// quota summary sweep, in chronological order — see that call site for why
+// quota summary sweep, in chronological order - see that call site for why
 // order matters here (the summary loop's own backfill walks newest-week
 // first, which would silently corrupt consecutive-week counts if streaks
 // were updated in that same order).
@@ -26,7 +26,7 @@
 // shifts.SHIFT_ELIGIBLE_ROLE_ID (see index.js's weekly summary loop), which
 // is the same role ID as ranks.PROMOTABLE_STAFF_ROLE_ID that /promote
 // requires a target to hold. So the "only promotable staff role holders
-// can be promoted" rule is already satisfied here by construction — not
+// can be promoted" rule is already satisfied here by construction - not
 // re-checked in this file, but not a coincidence either.
 
 const StaffQuotaStreak = require('../models/StaffQuotaStreak');
@@ -41,7 +41,7 @@ const { applyPromotion } = require('./promotions');
  */
 async function processWeek(guild, weekKey, memberResults, botUser) {
   for (const result of memberResults) {
-    if (result.onLOA) continue; // paused this week — doesn't build or break the streak
+    if (result.onLOA) continue; // paused this week - doesn't build or break the streak
 
     const { member, metQuota } = result;
 
@@ -51,7 +51,7 @@ async function processWeek(guild, weekKey, memberResults, botUser) {
         streakDoc = new StaffQuotaStreak({ guildId: guild.id, discordId: member.id, streak: 0, lastWeekKey: null });
       }
 
-      // Defensive — the caller should only ever pass a week once, but this
+      // Defensive - the caller should only ever pass a week once, but this
       // makes a duplicate pass over the same week a safe no-op instead of
       // double-incrementing someone's streak.
       if (streakDoc.lastWeekKey === weekKey) continue;
@@ -66,7 +66,7 @@ async function processWeek(guild, weekKey, memberResults, botUser) {
       if (nextRank && streakDoc.streak >= requiredStreak) {
         const outcome = await applyPromotion(guild, member, nextRank, {
           promotedById: botUser.id,
-          reason: `Automatic promotion — met shift quota for ${streakDoc.streak} consecutive week${streakDoc.streak === 1 ? '' : 's'}.`,
+          reason: `Automatic promotion - met shift quota for ${streakDoc.streak} consecutive week${streakDoc.streak === 1 ? '' : 's'}.`,
           cooldownOverridden: false
         });
 

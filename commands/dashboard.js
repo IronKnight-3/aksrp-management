@@ -17,7 +17,7 @@ module.exports = {
     const container = new ContainerBuilder()
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `# AKSRP Web Dashboard\n` +
-        `Staff tools, shifts, tickets, infractions, appeals and more — sign in with Discord to continue.`
+        `Staff tools, shifts, tickets, infractions, appeals and more - sign in with Discord to continue.`
       ))
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addSectionComponents(

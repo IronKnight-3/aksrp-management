@@ -26,7 +26,7 @@ module.exports = {
             return interaction.followUp({ content: `<a:xmark:1482372774684000306> Discord could not remove the timeout: ${err.message}`, flags: MessageFlags.Ephemeral });
         }
 
-        // Route Log Entry — per-guild configured via /config channel-set modLog
+        // Route Log Entry - per-guild configured via /config channel-set modLog
         const modLogId = await getChannelId(interaction.guild.id, 'modLog');
         const logChannel = modLogId ? await interaction.guild.channels.fetch(modLogId).catch(() => null) : null;
         if (logChannel) {

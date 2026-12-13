@@ -11,7 +11,7 @@ const MAX_EVIDENCE_BYTES = 8 * 1024 * 1024;
 function buildModal(type, key, targetName) {
   const modal = new ModalBuilder()
     .setCustomId(`infraction_modal_${type}_${key}`)
-    .setTitle(`${infractions.TYPES[type].label} — ${targetName}`.slice(0, 45));
+    .setTitle(`${infractions.TYPES[type].label} - ${targetName}`.slice(0, 45));
 
   if (type === 'suspension') {
     modal.addComponents(new ActionRowBuilder().addComponents(
@@ -24,7 +24,7 @@ function buildModal(type, key, targetName) {
 
   modal.addComponents(new ActionRowBuilder().addComponents(
     new TextInputBuilder()
-      .setCustomId('reason').setLabel('Reason — what did they do?')
+      .setCustomId('reason').setLabel('Reason - what did they do?')
       .setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(5).setMaxLength(900)
   ));
 
@@ -57,7 +57,7 @@ module.exports = {
           { name: 'Demotion', value: 'demotion' }
         ))
     .addAttachmentOption(option =>
-      option.setName('evidence').setDescription('Evidence picture (required) — only shown in the infraction log').setRequired(true))
+      option.setName('evidence').setDescription('Evidence picture (required) - only shown in the infraction log').setRequired(true))
     .addStringOption(option => option.setName('rank').setDescription('The lower rank to demote them to (required for demotions)').setAutocomplete(true).setRequired(false)),
 
   async autocomplete(interaction) {
@@ -79,7 +79,7 @@ module.exports = {
 
     if (!target) return fail('That person isn\'t in this server.');
     if (!evidence.contentType?.startsWith('image/')) return fail('The evidence has to be a **picture** (png, jpg, gif or webp).');
-    if (evidence.size > MAX_EVIDENCE_BYTES) return fail('That picture is too large — keep it under 8 MB.');
+    if (evidence.size > MAX_EVIDENCE_BYTES) return fail('That picture is too large - keep it under 8 MB.');
 
     const eligibility = await infractions.checkTargetEligibility(interaction.guild, interaction.member, target);
     if (!eligibility.ok) return fail(eligibility.error);

@@ -1,4 +1,4 @@
-// ER:LC rank sync — keeps in-game :mod/:admin permissions matched to
+// ER:LC rank sync - keeps in-game :mod/:admin permissions matched to
 // Discord roles.
 //
 //   - MOD_ROLE_ID or higher (by Discord role position)   -> in-game :mod
@@ -6,12 +6,12 @@
 //   - Anyone currently holding in-game mod/admin who doesn't qualify under
 //     either rule above gets automatically demoted (:unmod / :unadmin).
 //
-// IMPORTANT — API response shape assumption: PRC's documented /v2/server
+// IMPORTANT - API response shape assumption: PRC's documented /v2/server
 // response includes a "Staff" object shaped like
 // { Admins: { "<robloxId>": "<username>", ... }, Mods: {...}, CoOwners: {...} }
 // per their published example. This module parses that shape defensively
 // (falls back to treating values as plain username strings if the shape
-// turns out to differ) and logs the raw payload on any parse issue — check
+// turns out to differ) and logs the raw payload on any parse issue - check
 // console output after the first sync runs to confirm it parsed correctly
 // before trusting the demotion side of this blindly.
 //
@@ -19,12 +19,12 @@
 //   - The server Owner and CoOwners (per getServerInfo's OwnerId/CoOwnerIds)
 //     are NEVER touched by this module, even if they'd otherwise show up
 //     as demotion candidates.
-//   - Only verified (linked) Roblox accounts are ever granted or revoked —
+//   - Only verified (linked) Roblox accounts are ever granted or revoked -
 //     an unlinked Discord member with the right role is skipped with a
 //     logged note, not silently ignored forever, but never touched
 //     in-game without a confirmed identity.
 //   - Every grant/revoke is logged individually with the exact command
-//     sent, and every failure is logged with the real error — nothing here
+//     sent, and every failure is logged with the real error - nothing here
 //     uses a bare `.catch(() => null)`.
 
 const erlc = require('./erlc');
@@ -109,7 +109,7 @@ function normalizeStaffList(serverInfo) {
 
   const staff = serverInfo?.Staff;
   if (!staff) {
-    console.warn('[Rank Sync] No "Staff" field in getServerInfo response — cannot reconcile in-game staff. Raw keys seen:', Object.keys(serverInfo || {}));
+    console.warn('[Rank Sync] No "Staff" field in getServerInfo response - cannot reconcile in-game staff. Raw keys seen:', Object.keys(serverInfo || {}));
     return { admins, mods, ownerIds };
   }
 
@@ -130,7 +130,7 @@ function normalizeStaffList(serverInfo) {
 
   fillMap(staff.Admins, admins);
   fillMap(staff.Mods, mods);
-  // CoOwners bucket, if present, is treated as owner-tier — never demoted.
+  // CoOwners bucket, if present, is treated as owner-tier - never demoted.
   if (staff.CoOwners) {
     const coOwnerMap = new Map();
     fillMap(staff.CoOwners, coOwnerMap);
@@ -157,12 +157,12 @@ function desiredRankForMember(member) {
 }
 
 /**
- * Syncs a single member's in-game rank immediately — used reactively on
+ * Syncs a single member's in-game rank immediately - used reactively on
  * role changes so grants/revokes don't wait for the next full sweep.
  */
 async function syncMember(guild, member) {
   // Per-guild ER:LC API key (see /config settings-set) instead of a single
-  // env var — required since this bot can run across multiple servers,
+  // env var - required since this bot can run across multiple servers,
   // each with their own ER:LC private server.
   const { getGuildConfig } = require('./guildConfig');
   const config = await getGuildConfig(guild.id);
@@ -172,7 +172,7 @@ async function syncMember(guild, member) {
   const verification = await Verification.findOne({ discordId: member.id }).catch(() => null);
 
   if (!verification) {
-    if (desired) console.log(`[Rank Sync] ${member.user.tag} qualifies for in-game ${desired} but has no linked Roblox account — skipped.`);
+    if (desired) console.log(`[Rank Sync] ${member.user.tag} qualifies for in-game ${desired} but has no linked Roblox account - skipped.`);
     return;
   }
 
@@ -198,7 +198,7 @@ async function syncMember(guild, member) {
  * Applies whatever grant/revoke is needed to move someone from their
  * current in-game state to their desired one. `username` is used when we
  * don't have it from the Staff list (falls back to Verification lookup by
- * the caller if truly needed) — ER:LC's commands accept a Roblox
+ * the caller if truly needed) - ER:LC's commands accept a Roblox
  * UserID directly, so we prefer that over needing a username at all.
  */
 async function applyRankChange(guild, { robloxId, isAdmin, isMod, desired, discordId }) {
@@ -207,9 +207,9 @@ async function applyRankChange(guild, { robloxId, isAdmin, isMod, desired, disco
   } else if (desired === 'mod' && !isMod && !isAdmin) {
     await runCommand(guild, `:mod ${robloxId}`, `granting mod to ${discordId} (${robloxId})`);
   } else if (desired !== 'admin' && isAdmin) {
-    await runCommand(guild, `:unadmin ${robloxId}`, `revoking admin from ${discordId} (${robloxId}) — no longer eligible`);
+    await runCommand(guild, `:unadmin ${robloxId}`, `revoking admin from ${discordId} (${robloxId}) - no longer eligible`);
   } else if (desired !== 'mod' && desired !== 'admin' && isMod) {
-    await runCommand(guild, `:unmod ${robloxId}`, `revoking mod from ${discordId} (${robloxId}) — no longer eligible`);
+    await runCommand(guild, `:unmod ${robloxId}`, `revoking mod from ${discordId} (${robloxId}) - no longer eligible`);
   }
 }
 
@@ -220,7 +220,7 @@ async function runCommand(guild, command, description) {
       console.log(`[Rank Sync] Skipped ${description}: ER:LC command queue is ${result.skipped}.`);
       return result;
     }
-    console.log(`[Rank Sync] ${description} — sent "${command}".`);
+    console.log(`[Rank Sync] ${description} - sent "${command}".`);
     return { ok: true };
   } catch (err) {
     console.error(`[Rank Sync] FAILED ${description} (command "${command}"):`, err.message);
@@ -229,7 +229,7 @@ async function runCommand(guild, command, description) {
 }
 
 /**
- * Full reconciliation sweep — call this periodically (and it's also what
+ * Full reconciliation sweep - call this periodically (and it's also what
  * `/ranksync run` triggers manually). Walks every guild member who has
  * either role, plus everyone currently holding in-game mod/admin, and
  * brings them in line with each other.
@@ -238,7 +238,7 @@ async function runFullSync(guild, { manual = false } = {}) {
   const { getGuildConfig } = require('./guildConfig');
   const config = await getGuildConfig(guild.id);
   if (!config.settings?.erlcApiKey) {
-    console.warn(`[Rank Sync] Skipped for ${guild.name} — no ER:LC API key configured (run /config settings-set).`);
+    console.warn(`[Rank Sync] Skipped for ${guild.name} - no ER:LC API key configured (run /config settings-set).`);
     return { ok: false, error: 'No ER:LC API key configured for this server.' };
   }
 
@@ -246,7 +246,7 @@ async function runFullSync(guild, { manual = false } = {}) {
   try {
     serverInfo = await erlc.getServerInfo(guild.id, { Staff: true });
   } catch (err) {
-    console.error('[Rank Sync] getServerInfo failed — sweep aborted:', err.message);
+    console.error('[Rank Sync] getServerInfo failed - sweep aborted:', err.message);
     return { ok: false, error: err.message };
   }
 
@@ -256,7 +256,7 @@ async function runFullSync(guild, { manual = false } = {}) {
 
   // Every Discord member who should have SOME rank, keyed by robloxId.
   // Iterating every member (rather than pre-filtering to just
-  // adminRole.members/modRole.members) is required here, not optional —
+  // adminRole.members/modRole.members) is required here, not optional -
   // "role or higher" means someone can qualify via a role that outranks
   // MOD_ROLE_ID/ADMIN_ROLE_ID without literally holding either of those
   // two roles themselves, so pre-filtering by exact role membership would
@@ -300,7 +300,7 @@ async function runFullSync(guild, { manual = false } = {}) {
     }
   }
 
-  // Revocations — anyone with in-game rank who isn't in desiredByRobloxId
+  // Revocations - anyone with in-game rank who isn't in desiredByRobloxId
   // at all, or whose desired rank doesn't match what they currently hold.
   for (const [robloxId, username] of admins.entries()) {
     if (blocked()) break;
@@ -311,7 +311,7 @@ async function runFullSync(guild, { manual = false } = {}) {
     try {
       const sent = await sendRankCommand(guild.id, `:unadmin ${robloxId}`, commandDelayMs);
       if (sent.skipped) { sent.skipped === 'offline' ? skippedOffline++ : skippedRateLimited++; break; }
-      console.log(`[Rank Sync] Revoked admin from ${username || robloxId} — no matching Discord role.`);
+      console.log(`[Rank Sync] Revoked admin from ${username || robloxId} - no matching Discord role.`);
       revoked++;
     } catch (err) {
       console.error(`[Rank Sync] FAILED revoking admin from ${username || robloxId}:`, err.message);
@@ -329,7 +329,7 @@ async function runFullSync(guild, { manual = false } = {}) {
     try {
       const sent = await sendRankCommand(guild.id, `:unmod ${robloxId}`, commandDelayMs);
       if (sent.skipped) { sent.skipped === 'offline' ? skippedOffline++ : skippedRateLimited++; break; }
-      console.log(`[Rank Sync] Revoked mod from ${username || robloxId} — no matching Discord role.`);
+      console.log(`[Rank Sync] Revoked mod from ${username || robloxId} - no matching Discord role.`);
       revoked++;
     } catch (err) {
       console.error(`[Rank Sync] FAILED revoking mod from ${username || robloxId}:`, err.message);

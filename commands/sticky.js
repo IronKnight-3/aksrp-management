@@ -108,11 +108,11 @@ module.exports = {
   // Shared builder so index.js's messageCreate re-post logic and the modal
   // submit handler both build the sticky container identically. Components V2
   // has no single "banner" field the way embeds do, so this uses two separate
-  // MediaGallery blocks — one placed before the text, one placed after — to
+  // MediaGallery blocks - one placed before the text, one placed after - to
   // give an upper and lower banner around the sticky text.
   buildStickyContainer(sticky) {
     // sticky.color is already a final decimal color value (parseColor() was
-    // applied once, at write time, to the raw hex string from the modal) —
+    // applied once, at write time, to the raw hex string from the modal) -
     // do NOT run it through parseColor() again here, or decimal digits get
     // misread as hex and produce an out-of-range accent color.
     const container = new ContainerBuilder()

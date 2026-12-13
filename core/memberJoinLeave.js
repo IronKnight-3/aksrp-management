@@ -60,7 +60,7 @@ client.on('guildMemberAdd', async (member) => {
             if (channel) {
               const container = new ContainerBuilder().addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(
-                  `<:hazard:1516053028258451456> **Join-time alt flag — ${member.user.username}**
+                  `<:hazard:1516053028258451456> **Join-time alt flag - ${member.user.username}**
 ` +
                   `> <@${member.id}> joined with Roblox ID \`${mine.robloxId}\`, which is also linked to: ${otherIds.map((id) => `<@${id}>`).join(', ')}
 ` +
@@ -86,7 +86,7 @@ client.on('guildMemberAdd', async (member) => {
     const welcomeChannel = await member.guild.channels.fetch(WELCOME_CHANNEL_ID).catch(() => null);
 
     if (welcomeChannel) {
-      // No  call at all — this is what removes the left-side
+      // No  call at all - this is what removes the left-side
       // color bar entirely, per the request for "no sidebar color".
       const welcomeContainer = new ContainerBuilder()
         .addTextDisplayComponents(

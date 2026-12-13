@@ -16,7 +16,7 @@ async function closeOriginalAlert(interaction, alert, statusLine) {
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `<:hazard:1516053028258451456> **Watchdog Alert: ${alert.alertType || 'Alert'}**\n` +
         `**Target:** ${alert.targetUsername}\n` +
-        `**AI Reasoning:** ${alert.aiReason || '—'}`))
+        `**AI Reasoning:** ${alert.aiReason || '-'}`))
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(statusLine));
     await msg.edit({ components: [container], flags: MessageFlags.IsComponentsV2 });
@@ -43,7 +43,7 @@ module.exports = [
         await erlcPunishments.sendInGamePm(interaction.guild, interaction.user.username, `Teleporting to ${alert.targetUsername}`);
         await WatchdogAlert.findByIdAndUpdate(alertId, { status: 'actioned' });
         await closeOriginalAlert(interaction, alert,
-          `<a:checkmark:1482036290022015014> Teleport requested by ${interaction.user} — ${reason}`);
+          `<a:checkmark:1482036290022015014> Teleport requested by ${interaction.user} - ${reason}`);
         return interaction.editReply({ content: `Teleport requested for ${alert.targetUsername}. Please use in-game commands to teleport.` });
       }
 
@@ -66,7 +66,7 @@ module.exports = [
 
       await WatchdogAlert.findByIdAndUpdate(alertId, { status: 'actioned' });
       await closeOriginalAlert(interaction, alert,
-        `<a:checkmark:1482036290022015014> **${action.toUpperCase()}** executed by ${interaction.user} — ${reason}`);
+        `<a:checkmark:1482036290022015014> **${action.toUpperCase()}** executed by ${interaction.user} - ${reason}`);
 
       const container = new ContainerBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(

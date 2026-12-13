@@ -20,7 +20,7 @@ module.exports = [
       const pack = await watchdog.buildEvidencePack(interaction.guild, alert).catch(() => null);
       const text = pack
         ? `<:hazard:1516053028258451456> **Watchdog evidence pack**\n\n${pack}`
-        : 'Could not build the evidence pack right now — try again in a moment.';
+        : 'Could not build the evidence pack right now - try again in a moment.';
       return interaction.editReply({ components: [evidenceContainer(text)], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
     },
   },
@@ -40,7 +40,7 @@ module.exports = [
       }
       const guild = interaction.guild;
       const member = await guild.members.fetch(interaction.user.id).catch(() => interaction.member);
-      const description = `Watchdog case opened by ${interaction.user.username} for ${alert.targetUsername} (${alert.targetRobloxId}) — ${alert.alertType}. ${String(alert.aiReason || '').slice(0, 800)}`.slice(0, 1400);
+      const description = `Watchdog case opened by ${interaction.user.username} for ${alert.targetUsername} (${alert.targetRobloxId}) - ${alert.alertType}. ${String(alert.aiReason || '').slice(0, 800)}`.slice(0, 1400);
       const result = await openTicket(guild, member, 'management', { description }, { bypassLimits: true }).catch((e) => ({ ok: false, error: e.message }));
       if (!result?.ok) {
         return interaction.editReply({ components: [evidenceContainer(`Could not open the case ticket: ${result?.error || 'unknown error'}`)], flags: MessageFlags.IsComponentsV2 }).catch(() => null);

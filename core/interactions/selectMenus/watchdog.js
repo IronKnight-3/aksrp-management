@@ -6,7 +6,7 @@ function statusContainer(alert, statusLine) {
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `<:hazard:1516053028258451456> **Watchdog Alert: ${alert?.alertType || 'Alert'}**\n` +
       `**Target:** ${alert?.targetUsername || 'Unknown'}${alert?.targetRobloxId ? ` (\`${alert.targetRobloxId}\`)` : ''}\n` +
-      `**AI Reasoning:** ${alert?.aiReason || '—'}`
+      `**AI Reasoning:** ${alert?.aiReason || '-'}`
     ));
   const kills = (alert?.recentKills || []).slice(0, 8);
   if (kills.length) {
@@ -29,7 +29,7 @@ module.exports = [
         const alert = await WatchdogAlert.findById(alertId).catch(() => null);
         await WatchdogAlert.findByIdAndUpdate(alertId, { status: 'dismissed' }).catch(() => null);
         // Rebuild the V2 container with a dismissed status instead of
-        // clearing components — an empty V2 update is rejected by Discord
+        // clearing components - an empty V2 update is rejected by Discord
         // with 50006 "Cannot send an empty message".
         try {
           await interaction.update({
@@ -47,7 +47,7 @@ module.exports = [
 
       const modal = new ModalBuilder()
         .setCustomId(`watchdog_execute_${alertId}_${action}`)
-        .setTitle(`Action: ${action.toUpperCase()} — ${alert.targetUsername}`)
+        .setTitle(`Action: ${action.toUpperCase()} - ${alert.targetUsername}`)
         .addComponents(new ActionRowBuilder().addComponents(
           new TextInputBuilder()
             .setCustomId('reason')

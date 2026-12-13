@@ -21,7 +21,7 @@ const promotionSchema = new mongoose.Schema({
   // cooldown (only possible for Ownership/Directive Team and above).
   cooldownOverridden: { type: Boolean, default: false },
 
-  // The announcement message posted in the promotion channel, if any —
+  // The announcement message posted in the promotion channel, if any -
   // lets /promotion void clean it up when a promotion gets reversed.
   announcementMessageId: { type: String, default: null },
 

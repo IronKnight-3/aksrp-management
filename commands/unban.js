@@ -12,7 +12,7 @@ module.exports = {
     async execute(interaction) {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-        // Per-guild configurable (see /config) — replaces the old hardcoded
+        // Per-guild configurable (see /config) - replaces the old hardcoded
         // AUTHORIZED_ROLES list. Owner bypass is built into requireConfiguredRole.
         if (!(await requireConfiguredRole(interaction, 'highModRoles'))) return;
 
@@ -37,7 +37,7 @@ module.exports = {
                             `You have been formally unbanned from **${interaction.guild.name}**.\n\n` +
                             (inviteLink
                                 ? `You are welcome to return to the community using the link below:\n<:developerr:1516086278142300210> **Join Here:** ${inviteLink}`
-                                : `You're welcome to return to the community — ask a staff member for an invite link.`)
+                                : `You're welcome to return to the community - ask a staff member for an invite link.`)
                         )
                     );
 

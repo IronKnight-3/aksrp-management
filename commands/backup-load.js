@@ -78,7 +78,7 @@ module.exports = {
       });
       if (!confirmed) return;
 
-      await interaction.editReply(reply('Restoring server structure. This may take several minutes…'));
+      await interaction.editReply(reply('Restoring server structure. This may take several minutes...'));
       const result = await restoreSnapshot(interaction.guild, backup);
       const warnings = result.warnings.length ? `\n\n**Could not fully restore:**\n${result.warnings.slice(0, 12).map(w => `• ${w}`).join('\n')}` : '';
       return interaction.editReply(reply(`### Backup restore finished\nRestored **${result.roles} roles**, **${result.channels} channels**, and processed **${result.members} member assignments** from ${filename}.${warnings}`));

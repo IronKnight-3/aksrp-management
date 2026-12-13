@@ -63,7 +63,7 @@ function emptyControl() {
   };
 }
 
-// Cached read (30s). Never throws — DB down means "no restrictions".
+// Cached read (30s). Never throws - DB down means "no restrictions".
 async function getBotControl(guildId) {
   if (!guildId) return emptyControl();
   const hit = cache.get(guildId);
@@ -117,7 +117,7 @@ async function setRaidModeDb(guildId, active, by, reason) {
 // Short git commit of the running code, for deploy stamps (/debug +
 // the dashboard Bot Control tab). Tries the git CLI first (with
 // safe.directory, since Wispbyte may run as a different user than the
-// repo owner — plain `git rev-parse` fails there with "dubious
+// repo owner - plain `git rev-parse` fails there with "dubious
 // ownership"), then falls back to reading .git directly.
 function readCommitFromGitDir(gitDir) {
   try {
@@ -201,7 +201,7 @@ function resolveBotCommit() {
   if (manual) return manual;
   if (!commitWarned) {
     commitWarned = true;
-    console.warn(`[BotControl] Git commit unavailable on this host — only the optional hash suffix is missing; the sequential build version (1.x) still stamps correctly. Tried .bot-commit, git CLI and .git walking up from ${root}. Errors: ${errors.join(' | ') || 'none'}.`);
+    console.warn(`[BotControl] Git commit unavailable on this host - only the optional hash suffix is missing; the sequential build version (1.x) still stamps correctly. Tried .bot-commit, git CLI and .git walking up from ${root}. Errors: ${errors.join(' | ') || 'none'}.`);
   }
   return 'unknown';
 }
@@ -211,7 +211,7 @@ function resolveBotCommit() {
 // commit appended as a short suffix when the host can resolve one.
 // Minor rolls 0-9 then bumps the major: 1.0 ... 1.9, 2.0 ... 2.9,
 // 3.0 ... (seq 10 -> 2.0, seq 20 -> 3.0). Guaranteed non-"unknown"
-// after the first boot. This is the ONLY place the label is built —
+// after the first boot. This is the ONLY place the label is built -
 // boot log, heartbeat/dashboard, /debug and /about all read it.
 function buildVersionLabel(seq, commit) {
   const short = commit && commit !== 'unknown' ? String(commit).slice(0, 7) : null;
@@ -253,7 +253,7 @@ function systemForCustomId(customId) {
 // The gate used by core/interactions/index.js. Returns null to allow, or
 // { kind: 'maintenance' | 'command' | 'system', control, name?, label? }.
 // The server owner always bypasses. Autocomplete is never blocked (it
-// can't be replied to) — typing a disabled command just won't run.
+// can't be replied to) - typing a disabled command just won't run.
 // Panel sync (hash-guarded, fire-and-forget): whenever the gate runs and
 // the dashboard toggled application/ticket-type disables, re-render the
 // Discord panels. This runs from the interaction gate itself so panel sync
@@ -310,7 +310,7 @@ function maintenanceLines(control) {
   ];
   if (m.eta) lines.push('', `**Estimated return:** ${m.eta}`);
   if (m.message) lines.push('', m.message);
-  lines.push('', 'Commands and panels are paused while we work on the bot. Please try again a little later — the server owner can still use everything.');
+  lines.push('', 'Commands and panels are paused while we work on the bot. Please try again a little later - the server owner can still use everything.');
   return lines.join('\n');
 }
 

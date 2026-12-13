@@ -66,7 +66,7 @@ async function buildDetailContainer(guild, targetId, requestedPage) {
       new TextDisplayBuilder().setContent(`# <:document:1515840428996562946> Detailed User Info`)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`-# ${user.tag} — <@${user.id}>`)
+      new TextDisplayBuilder().setContent(`-# ${user.tag} - <@${user.id}>`)
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)
@@ -105,7 +105,7 @@ async function buildDetailContainer(guild, targetId, requestedPage) {
       .setDisabled(page <= 0),
     new ButtonBuilder()
       .setCustomId('ban_detail_page_indicator')
-      .setLabel(`Page ${page + 1}/${totalPages} — ${page === 0 ? 'Overview' : 'Roles'}`)
+      .setLabel(`Page ${page + 1}/${totalPages} - ${page === 0 ? 'Overview' : 'Roles'}`)
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(true),
     new ButtonBuilder()
@@ -131,7 +131,7 @@ module.exports = {
     .addAttachmentOption(option => option.setName('evidence').setDescription('Upload evidence screenshot (.png proof)').setRequired(true)),
 
   async execute(interaction) {
-    // Per-guild configurable (see /config) — submitting a ban request is a
+    // Per-guild configurable (see /config) - submitting a ban request is a
     // moderationRoles-tier action; approving/denying it (handled in
     // index.js) is highModRoles-tier.
     if (!(await requireConfiguredRole(interaction, 'moderationRoles'))) return;
@@ -161,7 +161,7 @@ module.exports = {
       const errorChannelLayout = new ContainerBuilder()
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent(
-            `### <a:xmark:1482372774684000306> Channel Not Configured\nNo ban request channel has been set for this server yet — a server admin needs to run \`/config channel-set key:Ban Request Channel\`.`
+            `### <a:xmark:1482372774684000306> Channel Not Configured\nNo ban request channel has been set for this server yet - a server admin needs to run \`/config channel-set key:Ban Request Channel\`.`
           )
         );
       return await interaction.followUp({ components: [errorChannelLayout], flags: MessageFlags.IsComponentsV2 });
@@ -186,12 +186,12 @@ module.exports = {
 
     // Two Sections stacked with no separator between them so the avatar and
     // the button both sit in the same right-hand column, one above the
-    // other — a Section only supports a single accessory, so this is split
+    // other - a Section only supports a single accessory, so this is split
     // into two rather than trying to cram both into one.
     const targetAvatarSection = new SectionBuilder()
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
-          `**<:members:1509563971190001764> ${targetUser.tag}** — <@${targetUser.id}> (\`${targetUser.id}\`)`
+          `**<:members:1509563971190001764> ${targetUser.tag}** - <@${targetUser.id}> (\`${targetUser.id}\`)`
         )
       )
       .setThumbnailAccessory(
@@ -213,7 +213,7 @@ module.exports = {
           .setStyle(ButtonStyle.Secondary)
       );
 
-    // Control buttons — nested directly inside the container itself, rather
+    // Control buttons - nested directly inside the container itself, rather
     // than as a separate top-level component, so they read as part of the
     // same panel instead of a bolted-on afterthought.
     const controlButtons = new ActionRowBuilder().addComponents(
@@ -227,10 +227,10 @@ module.exports = {
         new TextDisplayBuilder().setContent(`# <:hazard:1516053028258451456> Pending Ban Request`)
       )
       .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`-# CC: ${approvalRoleIds.length ? approvalRoleIds.map(id => `<@&${id}>`).join(' ') : '*(no High Mod role configured — run /config role-add)*'}`)
+        new TextDisplayBuilder().setContent(`-# CC: ${approvalRoleIds.length ? approvalRoleIds.map(id => `<@&${id}>`).join(' ') : '*(no High Mod role configured - run /config role-add)*'}`)
       )
       .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`-# Awaiting management review — approving or denying will ask for a final written reason.`)
+        new TextDisplayBuilder().setContent(`-# Awaiting management review - approving or denying will ask for a final written reason.`)
       )
       .addSeparatorComponents(
         new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)

@@ -1,5 +1,5 @@
 // Select menu handlers: /config menus.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -90,7 +90,7 @@ module.exports = [
           const settingsLines = SETTINGS_KEYS.map(s => {
             const value = config.settings?.[s.value];
             if (!value) return `**${s.name}:** *(not set)*`;
-            return `**${s.name}:** ${s.secret ? `\`Configured (…${String(value).slice(-4)})\`` : value}`;
+            return `**${s.name}:** ${s.secret ? `\`Configured (...${String(value).slice(-4)})\`` : value}`;
           }).join('\n');
           const roleSettingsLines = ROLE_SETTINGS_KEYS.map(s => {
             const id = config.settings?.[s.value];
@@ -98,7 +98,7 @@ module.exports = [
           }).join('\n');
 
           const container = new ContainerBuilder()
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# <:document:1515840428996562946> Bot Configuration — ${interaction.guild.name}`))
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# <:document:1515840428996562946> Bot Configuration - ${interaction.guild.name}`))
             .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### Role Tiers\n${roleLines}`))
             .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
@@ -110,7 +110,7 @@ module.exports = [
         }
       } catch (err) {
         console.error('[Config] main menu routing fault:', err);
-        return interaction.reply({ content: 'Something went wrong — run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong - run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }
@@ -135,12 +135,12 @@ module.exports = [
         if (current.length) select.setDefaultRoles(current.slice(0, 25));
 
         return interaction.update({
-          content: `**${TIER_LABELS[tier]}** — select every role that should have this. Submitting replaces the full list (deselect all to clear it).`,
+          content: `**${TIER_LABELS[tier]}** - select every role that should have this. Submitting replaces the full list (deselect all to clear it).`,
           components: [new ActionRowBuilder().addComponents(select)]
         });
       } catch (err) {
         console.error('[Config] roles tier fault:', err);
-        return interaction.reply({ content: 'Something went wrong — run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong - run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }
@@ -160,7 +160,7 @@ module.exports = [
         });
       } catch (err) {
         console.error('[Config] roles apply fault:', err);
-        return interaction.reply({ content: 'Something went wrong saving that — try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong saving that - try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }
@@ -185,12 +185,12 @@ module.exports = [
         if (current) select.setDefaultChannels([current]);
 
         return interaction.update({
-          content: `**${CHANNEL_LABELS[key]}** — pick a channel (submit with none selected to clear it).`,
+          content: `**${CHANNEL_LABELS[key]}** - pick a channel (submit with none selected to clear it).`,
           components: [new ActionRowBuilder().addComponents(select)]
         });
       } catch (err) {
         console.error('[Config] channels key fault:', err);
-        return interaction.reply({ content: 'Something went wrong — run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong - run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }
@@ -212,7 +212,7 @@ module.exports = [
         });
       } catch (err) {
         console.error('[Config] channels apply fault:', err);
-        return interaction.reply({ content: 'Something went wrong saving that — try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong saving that - try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }
@@ -244,7 +244,7 @@ module.exports = [
             .setStyle(TextInputStyle.Short)
             .setRequired(true)
             .setMaxLength(300);
-          // Don't pre-fill secrets — see commands/config.js's SETTINGS_KEYS
+          // Don't pre-fill secrets - see commands/config.js's SETTINGS_KEYS
           // comment for why (rotating a key shouldn't surface the old one).
           if (!def.secret && currentValue) input.setValue(String(currentValue).slice(0, 300));
           modal.addComponents(new ActionRowBuilder().addComponents(input));
@@ -265,13 +265,13 @@ module.exports = [
           if (current) select.setDefaultRoles([current]);
 
           return interaction.update({
-            content: `**${ROLE_SETTINGS_LABELS[key]}** — pick a role (submit with none selected to clear it).`,
+            content: `**${ROLE_SETTINGS_LABELS[key]}** - pick a role (submit with none selected to clear it).`,
             components: [new ActionRowBuilder().addComponents(select)]
           });
         }
       } catch (err) {
         console.error('[Config] settings key fault:', err);
-        return interaction.reply({ content: 'Something went wrong — run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong - run `/config` again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }
@@ -293,7 +293,7 @@ module.exports = [
         });
       } catch (err) {
         console.error('[Config] settings role apply fault:', err);
-        return interaction.reply({ content: 'Something went wrong saving that — try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong saving that - try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }
@@ -331,7 +331,7 @@ module.exports = [
         return interaction.showModal(modal);
       } catch (err) {
         console.error('[Config] Failed to show template modal:', err);
-        return interaction.reply({ content: 'Something went wrong opening that form — try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
+        return interaction.reply({ content: 'Something went wrong opening that form - try again.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
       return CONTINUE;
     }

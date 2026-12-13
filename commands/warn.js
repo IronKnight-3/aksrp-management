@@ -13,7 +13,7 @@ module.exports = {
         .addStringOption(option => option.setName('reason').setDescription('Reason for the warning').setRequired(true)),
 
     async execute(interaction) {
-        // Per-guild configurable (see /config) — replaces the old hardcoded
+        // Per-guild configurable (see /config) - replaces the old hardcoded
         // role list. Owner bypass is built into requireConfiguredRole.
         if (!(await requireConfiguredRole(interaction, 'moderationRoles'))) return;
 
@@ -47,7 +47,7 @@ module.exports = {
             await targetUser.send({ components: [dmContainer.toJSON()], flags: MessageFlags.IsComponentsV2 });
         } catch (e) {}
 
-        // Route Log Entry — per-guild configured via /config channel-set modLog
+        // Route Log Entry - per-guild configured via /config channel-set modLog
         const logChannelId = await getChannelId(interaction.guild.id, 'modLog');
         const logChannel = logChannelId ? await interaction.guild.channels.fetch(logChannelId).catch(() => null) : null;
         if (logChannel) {

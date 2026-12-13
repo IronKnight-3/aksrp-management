@@ -14,7 +14,7 @@ function infractionTypeForMiss(missNumber) {
 function buildReason(weekKey, result) {
   const details = [];
   // requiredMs / requiredTrainings come from timers.js, which reads the
-  // dashboard-editable ShiftAutoInfractionConfig — fall back to the old
+  // dashboard-editable ShiftAutoInfractionConfig - fall back to the old
   // 2h / 1-training defaults for results built any other way.
   const requiredLabel = result.requiredMs > 0 ? infractions.formatDuration(result.requiredMs) : '2 hours';
   if (!result.metShiftQuota) details.push(`shift time ${infractions.formatDuration(result.totalMs || 0)} / ${requiredLabel}`);

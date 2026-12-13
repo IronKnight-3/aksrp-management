@@ -86,7 +86,7 @@ module.exports = [
       // TICKET_TYPES.ingamereports) but goes through the standard
       // openTicket() logic exactly like every other category.
       const details = [
-        '**Ingame Report** — opened from the in-game report form.',
+        '**Ingame Report** - opened from the in-game report form.',
         report.reportedUsername || report.reported_username ? `Reported player: ${report.reportedUsername || report.reported_username}` : null,
         report.ruleBroken || report.rule_broken ? `Rule broken: ${report.ruleBroken || report.rule_broken}` : null,
         report.description || report.reason ? `Incident: ${report.description || report.reason}` : null,

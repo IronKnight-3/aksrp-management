@@ -4,15 +4,15 @@ _Last updated: 2026-11-20_
 
 | Part | Status |
 | --- | --- |
-| Rank ladder (26 ranks, 5 teams) | **Built** — `utils/ranks.js` |
-| Manual promotions (`/promote`) | **Built** — `commands/promote.js` |
-| Promotion history / void (`/promotion manage`) | **Built** — `commands/promotion.js` |
-| Automatic quota-based promotions | **Built** — `utils/autoPromotion.js` |
-| Infractions (`/infract`, `/infraction`) | **Built** — `utils/infractions.js` |
+| Rank ladder (26 ranks, 5 teams) | **Built** - `utils/ranks.js` |
+| Manual promotions (`/promote`) | **Built** - `commands/promote.js` |
+| Promotion history / void (`/promotion manage`) | **Built** - `commands/promotion.js` |
+| Automatic quota-based promotions | **Built** - `utils/autoPromotion.js` |
+| Infractions (`/infract`, `/infraction`) | **Built** - `utils/infractions.js` |
 
 ---
 
-## Promotions (built — reference)
+## Promotions (built - reference)
 
 - **Rank ladder** lives in `utils/ranks.js` (`RANKS`, ordered most senior →
   least senior; a **lower `index` = more senior**). Teams: Ownership/Directive,
@@ -20,7 +20,7 @@ _Last updated: 2026-11-20_
   team-tag role plus its individual ranks. It deliberately does **not** use
   Discord's live role position, so dragging roles around in Server Settings
   can't break promotion logic.
-- **`/promote`** — gated to the Management Team role or anything more senior
+- **`/promote`** - gated to the Management Team role or anything more senior
   (`PROMOTE_COMMAND_GATE_INDEX`, guild owner bypass). Targets must hold the
   promotable staff role. A promoter can never hand out a rank above their own
   level. Only the physical server owner can grant the `Owners` rank.
@@ -33,8 +33,8 @@ _Last updated: 2026-11-20_
   (`utils/promotions.js`), wherever the command was run.
 - **`/promotion manage`** shows a member's recent promotion history and lets
   authorised staff void a promotion (reverts roles, cleans up the
-  announcement) — `voidPromotion` in `utils/promotions.js`.
-- **Automatic promotions** — checked in the weekly shift quota sweep
+  announcement) - `voidPromotion` in `utils/promotions.js`.
+- **Automatic promotions** - checked in the weekly shift quota sweep
   (`core/timers.js` → `utils/autoPromotion.js`). One step up per eligible
   week; below the High Rank line 1 met-quota week is enough, at/above it 2
   consecutive weeks. Missed week resets the streak; approved-LOA weeks are
@@ -42,7 +42,7 @@ _Last updated: 2026-11-20_
 - Data: `models/Promotion.js` (one document per promotion).
 
 > Note: the original plan said promotions would be "manual only". That is no
-> longer true — automatic quota promotions were added on top of manual ones.
+> longer true - automatic quota promotions were added on top of manual ones.
 
 ---
 
@@ -78,7 +78,7 @@ Details worth knowing:
 - **Nothing expires.** Warnings/strikes stay active until voided.
 - **Roles removed** = the whole rank ladder + team tags, High Rank badge, the
   base staff role, on-duty/on-break roles and the application staff roles
-  (`STAFF_ROLE_IDS` in `utils/infractions.js` — edit it there).
+  (`STAFF_ROLE_IDS` in `utils/infractions.js` - edit it there).
 - **In-game permissions** are changed through rank sync (`syncMember`), which
   needs the person to have a linked Roblox account. If they don't, the log says
   so and it must be done by hand.

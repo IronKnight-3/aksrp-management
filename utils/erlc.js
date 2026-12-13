@@ -6,7 +6,7 @@
 // server's API key. Get one from: in-game server settings -> ER:LC API.
 //
 // This bot runs as a single process across multiple Discord servers, and
-// each server has its own ER:LC private server with its own API key — so
+// each server has its own ER:LC private server with its own API key - so
 // the key can't be a single env var anymore. Every function here takes
 // guildId as its first argument and resolves that guild's key via
 // /config (GuildConfig.settings.erlcApiKey) instead.
@@ -22,12 +22,12 @@ function buildJoinUrl() {
 
 async function resolveApiKey(guildId) {
   // Env first (same resolution order as sessionManagement/automation),
-  // then the per-guild DB config — so ERLC_API_KEY in the bot env works
+  // then the per-guild DB config - so ERLC_API_KEY in the bot env works
   // even when the guild's stored config has no key yet.
   const envKey = String(process.env.ERLC_API_KEY || process.env.ERLC_SERVER_KEY || '').trim();
   if (envKey) return envKey;
   if (!guildId) {
-    const err = new Error('No guild context available — cannot resolve an ER:LC API key.');
+    const err = new Error('No guild context available - cannot resolve an ER:LC API key.');
     err.notConfigured = true;
     throw err;
   }
@@ -35,7 +35,7 @@ async function resolveApiKey(guildId) {
   const config = await getGuildConfig(guildId);
   const key = config.settings?.erlcApiKey;
   if (!key) {
-    const err = new Error('No ER:LC API key configured for this server yet — an admin needs to run /config settings-set key:"ER:LC API Key".');
+    const err = new Error('No ER:LC API key configured for this server yet - an admin needs to run /config settings-set key:"ER:LC API Key".');
     err.notConfigured = true;
     throw err;
   }
@@ -44,7 +44,7 @@ async function resolveApiKey(guildId) {
 
 /**
  * Runs a raw command string against the private server, exactly as if typed
- * in-game by "virtual server management" — e.g. ":kick PlayerName",
+ * in-game by "virtual server management" - e.g. ":kick PlayerName",
  * ":m Server restarting soon", ":shutdown".
  */
 async function sendCommand(guildId, command) {
@@ -82,7 +82,7 @@ async function sendCommand(guildId, command) {
 
 /**
  * Fetches live server status. Pass e.g. { Players: true } to include the
- * current player list, { Staff: true } for online staff, etc. — all
+ * current player list, { Staff: true } for online staff, etc. - all
  * optional per the API, kept off by default to keep responses small.
  */
 async function getServerInfo(guildId, include = {}) {
@@ -95,7 +95,7 @@ async function getServerInfo(guildId, include = {}) {
   const query = params.toString() ? `?${params.toString()}` : '';
 
   // Hard timeout: a hung ER:LC request must never stall callers
-  // (the watchdog loop awaits this every tick — one hang killed it
+  // (the watchdog loop awaits this every tick - one hang killed it
   // silently because the next tick was only scheduled afterwards).
   const response = await fetch(`${ERLC_BASE_URL}/v2/server${query}`, {
     headers: { 'server-key': key, 'Accept': '*/*' },
@@ -115,10 +115,10 @@ async function getServerInfo(guildId, include = {}) {
 }
 
 /**
- * Convenience wrapper around getServerInfo({ CommandLogs: true }) — returns
+ * Convenience wrapper around getServerInfo({ CommandLogs: true }) - returns
  * just the CommandLogs array: [{ Player: "Name:Id", Timestamp, Command }].
  * This captures every ':'-prefixed message typed in-game, whether or not
- * ER:LC itself recognizes it as a real command — which is what lets us
+ * ER:LC itself recognizes it as a real command - which is what lets us
  * watch for our own custom ":log punish"/":log warning"/":log bolo" conventions alongside
  * real native commands like ":kick"/":ban".
  */
@@ -128,7 +128,7 @@ async function getCommandLogs(guildId) {
 }
 
 /**
- * Convenience wrapper around getServerInfo({ JoinLogs: true }) — returns
+ * Convenience wrapper around getServerInfo({ JoinLogs: true }) - returns
  * just the JoinLogs array: [{ Player: "Name:Id", Timestamp, Join: bool }].
  */
 async function getJoinLogs(guildId) {
@@ -137,14 +137,14 @@ async function getJoinLogs(guildId) {
 }
 
 /**
- * Convenience wrapper around getServerInfo({ ModCalls: true }) — returns
+ * Convenience wrapper around getServerInfo({ ModCalls: true }) - returns
  * just the ModCalls array. Each entry is expected to look like
  * { Caller: "Username:UserId", Moderator: "Username:UserId" | null,
  * Timestamp } per PRC's existing include-flag pattern (same shape family
  * as CommandLogs/JoinLogs above).
  *
  * NOTE: unlike the other wrappers on this page, this one isn't verified
- * against a live server — if "ModCalls" turns out to be named differently
+ * against a live server - if "ModCalls" turns out to be named differently
  * in PRC's actual response, this is the only line that needs to change.
  * Check https://apidocs.policeroleplay.community/ if getPendingModCallCount
  * below always comes back 0.
@@ -156,7 +156,7 @@ async function getModCalls(guildId) {
 
 /**
  * Count of mod calls nobody has picked up yet. Deliberately not the raw
- * total from getModCalls — a call already claimed by a Moderator field
+ * total from getModCalls - a call already claimed by a Moderator field
  * isn't "stacking up", so it's excluded from what utils/staffRequest.js
  * treats as the backlog needing more staff.
  */
@@ -168,7 +168,7 @@ async function getPendingModCallCount(guildId) {
 /**
  * Resolves a Roblox username to { id, name } using Roblox's own public
  * username-lookup API (not part of the PRC/ERLC API). Returns null if the
- * username doesn't exist or the lookup fails — callers should degrade
+ * username doesn't exist or the lookup fails - callers should degrade
  * gracefully (still log the punishment, just without a resolved ID/link).
  */
 async function resolveRobloxUsername(username) {

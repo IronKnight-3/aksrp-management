@@ -74,7 +74,7 @@ async function assertRoleHierarchy(guild, roleIds) {
     const role = guild.roles.cache.get(id);
     if (!role) return `A required role (\`${id}\`) no longer exists in this server.`;
     if (role.position >= botMember.roles.highest.position) {
-      return `I can't manage ${role} — it sits higher than my own highest role.`;
+      return `I can't manage ${role} - it sits higher than my own highest role.`;
     }
   }
   return null;
@@ -182,7 +182,7 @@ async function voidPromotion(guild, promotionDoc, opts) {
       components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `### ${CHECK} Promotion Voided\n` +
         `<@${voidedById}> voided <@${promotionDoc.discordId}>'s promotion to **${promotionDoc.newRankName}**` +
-        `${oldRank ? ` — reverted to ${rankMention(oldRank)}` : ' — reverted to no rank'}.\n` +
+        `${oldRank ? ` - reverted to ${rankMention(oldRank)}` : ' - reverted to no rank'}.\n` +
         `-# Reason: ${reason || 'No reason provided'}`
       ))],
       flags: MessageFlags.IsComponentsV2,

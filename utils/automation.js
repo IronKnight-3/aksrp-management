@@ -22,7 +22,7 @@ const Giveaway = require('../models/Giveaway');
 // Automation engine (Administration → Automations). Every minute the
 // timers loop calls evaluateAutomations(): each enabled rule's trigger
 // collector returns candidate events (already filtered by params), and
-// each candidate fires once — guarded by an AutomationRun dedupe doc
+// each candidate fires once - guarded by an AutomationRun dedupe doc
 // plus the rule's optional cooldown. Actions run here in the bot so
 // Discord permissions/roles always work. Message content supports
 // {{variables}} from the trigger context (see TRIGGERS in the dashboard).

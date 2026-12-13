@@ -130,7 +130,7 @@ async function editApprovalMessage(guild, request, statusText, { disabled = true
   const container = new ContainerBuilder().addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
       `## Termination Approval Request\n` +
-      `<@${request.targetId}> — requested by <@${request.issuerId}>\n` +
+      `<@${request.targetId}> - requested by <@${request.issuerId}>\n` +
       `**Reason:** ${request.reason}\n` +
       `**Status:** ${statusText}` +
       (request.reviewerId ? `\n**Reviewed by:** <@${request.reviewerId}>` : '') +

@@ -1,16 +1,16 @@
 // Wrapper around the Dock API (https://docs.docksys.xyz). Requires the Dock
-// bot to also be present in your Discord server — the API returns 403 if
+// bot to also be present in your Discord server - the API returns 403 if
 // the bot/user isn't in the specified guild.
 //
 // The Dock API key and PID are per-guild now (each server that installs
 // this bot has its own Dock setup) via /config settings-set, not env
-// vars — an env var is one value for the whole process, not per guild.
+// vars - an env var is one value for the whole process, not per guild.
 
 const DOCK_BASE_URL = 'https://api.docksys.xyz';
 
 async function resolveDockConfig(guildId) {
   if (!guildId) {
-    const err = new Error('No guild context available — cannot resolve Dock config.');
+    const err = new Error('No guild context available - cannot resolve Dock config.');
     err.notConfigured = true;
     throw err;
   }
@@ -19,7 +19,7 @@ async function resolveDockConfig(guildId) {
   const apiKey = config.settings?.dockApiKey;
   const pid = config.settings?.dockPid;
   if (!apiKey) {
-    const err = new Error('No Dock API key configured yet — set the DOCK_API_KEY env var on the bot host and restart the bot.');
+    const err = new Error('No Dock API key configured yet - set the DOCK_API_KEY env var on the bot host and restart the bot.');
     err.notConfigured = true;
     throw err;
   }
@@ -72,7 +72,7 @@ async function createVerificationSession(pid, clientId, guildId) {
   const resolved = await resolveDockConfig(guildId);
   const effectivePid = resolved.pid || pid;
   if (!effectivePid) {
-    const err = new Error('No Dock PID configured yet — set the DOCK_PID env var on the bot host and restart the bot.');
+    const err = new Error('No Dock PID configured yet - set the DOCK_PID env var on the bot host and restart the bot.');
     err.notConfigured = true;
     throw err;
   }

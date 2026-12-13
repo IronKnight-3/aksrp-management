@@ -14,7 +14,7 @@ module.exports = {
     async execute(interaction) {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-        // Per-guild configurable (see /config) — replaces the old hardcoded
+        // Per-guild configurable (see /config) - replaces the old hardcoded
         // AUTHORIZED_ROLES list. Owner bypass is built into requireConfiguredRole.
         if (!(await requireConfiguredRole(interaction, 'highModRoles'))) return;
 
@@ -29,7 +29,7 @@ module.exports = {
         const dashboardBase = (process.env.DASHBOARD_URL || '').replace(/\/+$/, '');
         const appealUrl = dashboardBase ? `${dashboardBase}/appeals` : config.settings?.banAppealUrl;
 
-        // Link buttons require a real URL — only add the button if one's
+        // Link buttons require a real URL - only add the button if one's
         // configured, rather than sending a broken link.
         const appealButtonRow = appealUrl
             ? new ActionRowBuilder().addComponents(
@@ -54,7 +54,7 @@ module.exports = {
 
         // DM FIRST, while the user is still a guild member. After the ban
         // lands they share no server with the bot and Discord usually
-        // refuses the DM ("Cannot send messages to this user") — that is
+        // refuses the DM ("Cannot send messages to this user") - that is
         // why ban DMs kept failing. Permission/hierarchy pre-checks run
         // before the DM so we never tell someone they're banned and then
         // fail to actually ban them.
@@ -119,7 +119,7 @@ module.exports = {
                     `* **User:** **${targetUser.username}** (\`${targetUser.id}\`)\n` +
                     `* **Case ID:** \`${caseId}\`\n` +
                     (caseRecorded ? '' : '* **Warning:** The action succeeded, but its database case could not be saved.\n') +
-                    `* **DM Delivered with Appeal:** ${dmSent ? '<a:checkmark:1482036290022015014> Yes' : '<a:xmark:1482372774684000306> No' + (dmError ? ' — ' + String(dmError).split(String.fromCharCode(96)).join('').slice(0, 100) : '')}`
+                    `* **DM Delivered with Appeal:** ${dmSent ? '<a:checkmark:1482036290022015014> Yes' : '<a:xmark:1482372774684000306> No' + (dmError ? ' - ' + String(dmError).split(String.fromCharCode(96)).join('').slice(0, 100) : '')}`
                 )
             );
 

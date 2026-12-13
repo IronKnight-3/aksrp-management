@@ -1,5 +1,5 @@
 // Button handlers: staff shifts.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -7,7 +7,7 @@ const { ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInpu
 
 
 module.exports = [
-  // /shift manage panel buttons — ephemeral, only usable by the panel's owner
+  // /shift manage panel buttons - ephemeral, only usable by the panel's owner
   {
     match: (interaction) => interaction.customId.startsWith('shift_manage_'),
     async handle(interaction) {
@@ -40,7 +40,7 @@ module.exports = [
       return CONTINUE;
     }
   },
-  // /shift admin panel buttons — persistent (no local timeout), like
+  // /shift admin panel buttons - persistent (no local timeout), like
   // shift_manage_ above. Add/Remove open a modal; Force End acts immediately.
   {
     match: (interaction) => interaction.customId.startsWith('shift_admin_') && !interaction.customId.startsWith('shift_admin_modal_'),
@@ -54,7 +54,7 @@ module.exports = [
         return interaction.reply({ content: 'This isn\'t your panel.', flags: MessageFlags.Ephemeral });
       }
       // Re-check permission on every click rather than only when the panel
-      // was opened — this panel has no expiry, so someone's access could
+      // was opened - this panel has no expiry, so someone's access could
       // have changed since.
       if (!interaction.member.roles.cache.has(shifts.SHIFT_ADMIN_ROLE_ID) && interaction.user.id !== interaction.guild.ownerId) {
         return interaction.reply({ content: `You no longer hold <@&${shifts.SHIFT_ADMIN_ROLE_ID}>.`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });

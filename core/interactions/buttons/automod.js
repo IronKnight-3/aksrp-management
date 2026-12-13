@@ -1,5 +1,5 @@
 // Button handlers: automod review.
-// Moved verbatim out of index.js — each entry's body is exactly the code that
+// Moved verbatim out of index.js - each entry's body is exactly the code that
 // used to sit inside its `if (...)` block. Returning (anything) stops further
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
@@ -30,7 +30,7 @@ module.exports = [
 
         // Case has been formally actioned now (ban/kick removes them from
         // the guild anyway; warn/timeout means they're staying, so the
-        // quarantine role's job — isolating them pending review — is done
+        // quarantine role's job - isolating them pending review - is done
         // and shouldn't persist past that review.
         if (caseData.quarantined) {
           const quarantinedMember = await interaction.guild.members.fetch(caseData.userId).catch(() => null);
@@ -59,7 +59,7 @@ module.exports = [
 
         await interaction.message.edit({ components: [updatedContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
 
-        // Log to the mod-log channel regardless of outcome — a failed
+        // Log to the mod-log channel regardless of outcome - a failed
         // automod action (permissions, member already gone, etc.) should
         // still show up so staff notice and can follow up manually,
         // instead of silently vanishing.
@@ -134,7 +134,7 @@ module.exports = [
         caseData.actionedBy = interaction.user.id;
         await caseData.save().catch(() => null);
 
-        // False positive — release the holding timeout that was applied
+        // False positive - release the holding timeout that was applied
         // automatically when the message was flagged, and the quarantine
         // role too, if one was applied.
         const dismissedMember = await interaction.guild.members.fetch(caseData.userId).catch(() => null);

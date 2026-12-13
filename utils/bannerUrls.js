@@ -3,7 +3,7 @@
 // Discord attachment URLs (cdn.discordapp.com/attachments/...) are SIGNED
 // and expire (the ?ex= hex timestamp). A dead gallery URL either blanks
 // the image or gets the whole message rejected, so hardcoded signed URLs
-// silently rot every few weeks — this is the "banners disappeared again"
+// silently rot every few weeks - this is the "banners disappeared again"
 // bug. Permanent URLs (i.ibb.co etc.) don't expire and pass straight
 // through.
 //
@@ -87,7 +87,7 @@ async function resolveBannerUrl(url, guild) {
 // Every hardcoded seed banner used across the bot (session panel,
 // application cards, infraction refresh). If one of these filenames
 // disappears from the banner channel, resolveBannerUrl can no longer
-// heal that gallery and it silently vanishes — hence the health check.
+// heal that gallery and it silently vanishes - hence the health check.
 const SEED_BANNER_FILENAMES = [
   'Arkansas-sessions.png', 'Arkansas-application.png', 'Arkansas-results.png',
   'Arkansas-training.png', 'Arkansas-assistance.png', 'Arkansas-full.png',

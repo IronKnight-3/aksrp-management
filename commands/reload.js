@@ -9,7 +9,7 @@ const { denyMissingRole } = require('../utils/permissions');
 const ALLOWED_ROLE_IDS = ['1482023429719724225'];
 const SHUTDOWN_DELAY_SECONDS = 3; // gives staff visible confirmation before the process actually exits
 
-// Survives the restart on disk (in-memory state doesn't) — index.js's ready
+// Survives the restart on disk (in-memory state doesn't) - index.js's ready
 // handler checks for this file and edits the original reload message once
 // the bot is back online, then deletes the file.
 const RELOAD_STATE_FILE = path.join(__dirname, '..', 'reload-state.json');
@@ -20,7 +20,7 @@ module.exports = {
     .setDescription('Cleanly restarts the bot process to apply file updates.'),
 
   async execute(interaction) {
-    // Authorized Role IDs check — unchanged core permission logic
+    // Authorized Role IDs check - unchanged core permission logic
     const memberRoles = interaction.member.roles.cache;
     const hasPermission = ALLOWED_ROLE_IDS.some(roleId => memberRoles.has(roleId))
       || interaction.member.permissions.has(PermissionFlagsBits.Administrator)
@@ -80,7 +80,7 @@ module.exports = {
     }
 
     // Visible live countdown, updated once per second, instead of a single
-    // static message — makes it clear the shutdown is genuinely in progress.
+    // static message - makes it clear the shutdown is genuinely in progress.
     for (let remaining = SHUTDOWN_DELAY_SECONDS; remaining > 0; remaining--) {
       await new Promise(resolve => setTimeout(resolve, 1000));
       const isFinal = remaining === 1;

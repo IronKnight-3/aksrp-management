@@ -15,7 +15,7 @@ for (const file of commandFiles) {
   
   // Strict Check: Must have data.name AND must be a real SlashCommandBuilder (has toJSON)
   if (!command?.data?.name || typeof command.data.toJSON !== 'function') {
-    console.warn(`Skipping ${file} — not a valid slash command`);
+    console.warn(`Skipping ${file} - not a valid slash command`);
     continue;
   }
   

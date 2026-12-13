@@ -23,7 +23,7 @@ module.exports = [
       
       const pending = infractions.peekPending(key);
       if (!pending) {
-        return interaction.reply({ content: `${NO} This infraction form expired — run \`/infract\` again.`, flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: `${NO} This infraction form expired - run \`/infract\` again.`, flags: MessageFlags.Ephemeral });
       }
       if (pending.issuerId !== interaction.user.id) {
         return interaction.reply({ content: `${NO} This isn't your infraction form.`, flags: MessageFlags.Ephemeral });
@@ -78,7 +78,7 @@ module.exports = [
            await syncRank(target.id, oldRank.id, 'demote').catch(() => null);
         }
 
-        const lines = [`${OK} **Case #${result.doc.caseNumber}** — termination issued to <@${result.doc.userId}>.`];
+        const lines = [`${OK} **Case #${result.doc.caseNumber}** - termination issued to <@${result.doc.userId}>.`];
         if (result.doc.announcementMessageId) lines.push(`[Infraction message](${infractions.messageUrl(guild.id, result.doc.announcementChannelId, result.doc.announcementMessageId)})`);
         if (result.doc.logMessageId) lines.push(`[Log entry](${infractions.messageUrl(guild.id, result.doc.logChannelId, result.doc.logMessageId)})`);
         if (result.warnings.length) lines.push('', ...result.warnings.map(warning => `- ${warning}`));
@@ -110,10 +110,10 @@ module.exports = [
       }
 
       const { doc, followUps, warnings } = result;
-      const lines = [`${OK} **Case #${doc.caseNumber}** — ${infractions.numberLabel(doc.type, doc.typeNumber)} issued to <@${doc.userId}>.`];
+      const lines = [`${OK} **Case #${doc.caseNumber}** - ${infractions.numberLabel(doc.type, doc.typeNumber)} issued to <@${doc.userId}>.`];
       if (doc.announcementMessageId) lines.push(`[Infraction message](${infractions.messageUrl(guild.id, doc.announcementChannelId, doc.announcementMessageId)})`);
       if (doc.logMessageId) lines.push(`[Log entry](${infractions.messageUrl(guild.id, doc.logChannelId, doc.logMessageId)})`);
-      for (const extra of followUps) lines.push(`Automatically issued **Case #${extra.caseNumber}** — ${infractions.numberLabel(extra.type, extra.typeNumber)}${extra.endsAt ? ` (until <t:${infractions.unix(extra.endsAt)}:R>)` : ''}.`);
+      for (const extra of followUps) lines.push(`Automatically issued **Case #${extra.caseNumber}** - ${infractions.numberLabel(extra.type, extra.typeNumber)}${extra.endsAt ? ` (until <t:${infractions.unix(extra.endsAt)}:R>)` : ''}.`);
       if (warnings.length) lines.push('', ...warnings.map(w => `<:hazard:1516053028258451456> ${w}`));
       return finish(interaction, lines.join('\n'));
     }
@@ -141,7 +141,7 @@ module.exports = [
       const reason = interaction.fields.getTextInputValue('reason').trim();
       const result = await infractions.liftInfraction(interaction.guild, caseNumber, interaction.user.id, reason);
       if (!result.ok) return finish(interaction, `${NO} ${result.error}`);
-      return finish(interaction, `${OK} Case #${caseNumber} lifted — it stays on their record.${result.release ? `\n${infractions.releaseSummary(result.release)}` : ''}`);
+      return finish(interaction, `${OK} Case #${caseNumber} lifted - it stays on their record.${result.release ? `\n${infractions.releaseSummary(result.release)}` : ''}`);
     }
   },
 ];

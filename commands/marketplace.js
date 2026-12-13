@@ -71,7 +71,7 @@ module.exports = {
       let list = '';
       ads.forEach((ad, index) => {
         const tierName = TIERS[ad.gamepassId]?.name || 'Unknown';
-        list += `**${index + 1}.** <@${ad.userId}> — ${tierName} *(Queued <t:${Math.floor(ad.queuedAt.getTime()/1000)}:R>)*\n`;
+        list += `**${index + 1}.** <@${ad.userId}> - ${tierName} *(Queued <t:${Math.floor(ad.queuedAt.getTime()/1000)}:R>)*\n`;
       });
 
       const container = new ContainerBuilder()

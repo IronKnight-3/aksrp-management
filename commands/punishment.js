@@ -101,7 +101,7 @@ async function handleCreate(interaction) {
   }
 
   if (!doc) {
-    return interaction.editReply({ content: `That BOLO is already pending for **${resolvedUsername}** — no duplicate created.` });
+    return interaction.editReply({ content: `That BOLO is already pending for **${resolvedUsername}** - no duplicate created.` });
   }
 
   const profileLink = buildRobloxProfileLink(doc.robloxId);

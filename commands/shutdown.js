@@ -19,7 +19,7 @@ module.exports = {
 
     const confirmed = await requestConfirmation(interaction, {
       title: 'Shut Down The Bot?',
-      body: 'This terminates the process entirely. It will **not** come back online on its own — you\'ll need to restart it manually from your hosting panel.',
+      body: 'This terminates the process entirely. It will **not** come back online on its own - you\'ll need to restart it manually from your hosting panel.',
       confirmLabel: 'Shut Down'
     });
     if (!confirmed) return;

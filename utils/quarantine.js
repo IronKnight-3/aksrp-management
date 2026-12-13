@@ -3,10 +3,10 @@ const { getGuildConfig } = require('./guildConfig');
 
 // Quarantine role and bypass role are now per-guild via /config
 // (settings.quarantineRoleId / settings.quarantineBypassRoleId) instead
-// of hardcoded — this is the anti-nuke module's own quarantine system
+// of hardcoded - this is the anti-nuke module's own quarantine system
 // (separate from, but functionally aligned with, utils/automod.js's
 // hate-speech/NSFW quarantine and utils/quarantineEnforcer.js's channel
-// lockdown — all three read the same settings.quarantineRoleId now, so
+// lockdown - all three read the same settings.quarantineRoleId now, so
 // configuring it once in /config covers all three).
 
 // MongoDB Schema to map out stored roles

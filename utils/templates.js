@@ -1,7 +1,7 @@
 // Defines which text/embed content is customizable through /config
 // template-edit, per template key. Each template has up to 5 fields
 // (Discord's hard limit on TextInputs per modal), each with a default
-// matching whatever was hardcoded before this system existed — so a
+// matching whatever was hardcoded before this system existed - so a
 // server that never touches /config gets byte-for-byte the same output
 // as before.
 //
@@ -11,8 +11,8 @@
 // buildPanelContainer for the reference implementation).
 //
 // Supported variable tokens (see applyTemplateVars) usable in any field:
-//   {server} — guild name
-//   {owner}  — @mention of the guild owner
+//   {server} - guild name
+//   {owner}  - @mention of the guild owner
 
 const TEMPLATE_DEFINITIONS = {
   ticketPanel: {
@@ -61,7 +61,7 @@ const TEMPLATE_DEFINITIONS = {
       }
     ]
   }
-  // Add more template keys here as more embeds get made editable —
+  // Add more template keys here as more embeds get made editable -
   // e.g. bottomBannerUrl could move into a second "ticketPanelBanners"
   // template if a 6th field is ever needed (5-field modal limit means
   // it doesn't fit alongside the 5 above).

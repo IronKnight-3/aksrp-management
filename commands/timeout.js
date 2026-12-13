@@ -24,7 +24,7 @@ module.exports = {
         .addStringOption(option => option.setName('reason').setDescription('Reason for the timeout').setRequired(true)),
 
     async execute(interaction) {
-        // Per-guild configurable (see /config) — replaces the old hardcoded
+        // Per-guild configurable (see /config) - replaces the old hardcoded
         // role list. Owner bypass is built into requireConfiguredRole.
         if (!(await requireConfiguredRole(interaction, 'moderationRoles'))) return;
 
@@ -81,7 +81,7 @@ module.exports = {
             dmSent = true;
         } catch (e) {}
 
-        // Moderation Logging Integration — per-guild configured via /config channel-set modLog
+        // Moderation Logging Integration - per-guild configured via /config channel-set modLog
         const modLogId = await getChannelId(interaction.guild.id, 'modLog');
         const logChannel = modLogId ? await interaction.guild.channels.fetch(modLogId).catch(() => null) : null;
         if (logChannel) {

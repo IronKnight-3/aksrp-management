@@ -5,7 +5,7 @@ const { buildVersionLabel, resolveBotCommit } = require('../utils/botControl');
 
 const OWNER_ID = '1173697225914859642';
 
-// Live build version — stamped into BotControl on every boot by
+// Live build version - stamped into BotControl on every boot by
 // core/ready.js via buildVersionLabel (single source of truth, rolls
 // 1.9 -> 2.0). Never hardcode a version here again.
 async function liveBotVersion(guildId) {
@@ -29,7 +29,7 @@ function formatUptime(ms) {
   return parts.join(' ');
 }
 
-// Resolve a display username WITHOUT ever producing a mention — /about
+// Resolve a display username WITHOUT ever producing a mention - /about
 // can be run in public channels, and mentioning the owner/developers
 // there would ping them. Falls back to the raw ID in code ticks.
 async function plainName(client, id) {
@@ -82,7 +82,7 @@ module.exports = {
     const featuresText =
       `**What this bot does**
 ` +
-      `- Staff Management\n- Sessions & Quota\n- ER:LC Moderation\n- Discord Moderation\n- Applications\n- Tickets & Appeals\n- Staff Trainings & Handbooks\n- CAD — LEO / FD / DOT / Civilian\n- Giveaways\n- Automations & Audits`;
+      `- Staff Management\n- Sessions & Quota\n- ER:LC Moderation\n- Discord Moderation\n- Applications\n- Tickets & Appeals\n- Staff Trainings & Handbooks\n- CAD - LEO / FD / DOT / Civilian\n- Giveaways\n- Automations & Audits`;
 
     const container = new ContainerBuilder()
       .addTextDisplayComponents(
@@ -102,7 +102,7 @@ module.exports = {
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
-          `-# The owner and Web Developers are listed by name only — this command never pings anyone.\n-# Requested <t:${nowUnix}:R>`
+          `-# The owner and Web Developers are listed by name only - this command never pings anyone.\n-# Requested <t:${nowUnix}:R>`
         )
       );
 

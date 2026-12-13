@@ -28,7 +28,7 @@ module.exports = [
 
       const modal = new ModalBuilder()
         .setCustomId(`report_punish_submit_${appealId}_${pun}`)
-        .setTitle(`Action report — ${LABELS[pun]}`);
+        .setTitle(`Action report - ${LABELS[pun]}`);
       modal.addComponents(
         new ActionRowBuilder().addComponents(
           new TextInputBuilder()
@@ -45,7 +45,7 @@ module.exports = [
           new ActionRowBuilder().addComponents(
             new TextInputBuilder()
               .setCustomId('punishment_duration')
-              .setLabel('Duration — e.g. 30m, 2h, 1d, 7d (default 1d)')
+              .setLabel('Duration - e.g. 30m, 2h, 1d, 7d (default 1d)')
               .setStyle(TextInputStyle.Short)
               .setRequired(false)
               .setMaxLength(16)

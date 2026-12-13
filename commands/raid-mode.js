@@ -33,7 +33,7 @@ module.exports = {
           new TextDisplayBuilder().setContent(
             active
               ? `> **Status:** Active\n> **Since:** <t:${Math.floor(since / 1000)}:R>\n> **Triggered By:** ${triggeredBy}\n> **Reason:** ${reason}`
-              : `> **Status:** Inactive — normal operation`
+              : `> **Status:** Inactive - normal operation`
           )
         );
       return interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
