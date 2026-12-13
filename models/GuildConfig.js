@@ -41,7 +41,11 @@ const guildConfigSchema = new mongoose.Schema({
     dockPid:           { type: String, default: null }, // this guild's Dock PID
     verifyHoldAlt:     { type: Boolean, default: false }, // alt detection: hold verification when the Roblox account links to a blacklisted/banned Discord
     trainingMinPlayers: { type: Number, default: null }, // min ER:LC players to publish a training announcement (Administration → Training Requirements; null = 30)
-    trainingQuizPassScore: { type: Number, default: null } // correct answers needed to pass the training quiz (null = all questions). Passing awards NO role — the quiz is only one part of a training.
+    trainingQuizPassScore: { type: Number, default: null }, // correct answers needed to pass the training quiz (null = all questions). Passing awards NO role — the quiz is only one part of a training.
+    // Watchdog tuning (Administration → Watchdog). Loose object; null =
+    // bot defaults. Keys: pollSeconds, heuristicMinKills, massMinKills,
+    // heuristicWindowMinutes, aiKills, avatarScan, avatarVision, nameScan.
+    watchdog: { type: mongoose.Schema.Types.Mixed, default: null }
   },
   // Per-guild overrides for editable message/embed text (see
   // utils/templates.js for the field definitions per template key, e.g.

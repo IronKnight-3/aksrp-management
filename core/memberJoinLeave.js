@@ -24,6 +24,63 @@ client.on('guildMemberAdd', async (member) => {
     console.error('Anti-raid join tracking fault:', err);
   }
 
+  // Join-time alt check: if this member's linked Roblox account is shared
+  // with other Discord accounts and any of them is blacklisted/banned,
+  // flag it to the watchdog channel (ban-evasion heads-up for staff).
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const Verification = require('../models/Verification');
+      const StaffBlacklist = require('../models/StaffBlacklist');
+      const TicketBlacklist = require('../models/TicketBlacklist');
+      const ModCase = require('../models/ModCase');
+      const mine = await Verification.findOne({ discordId: member.id }).select('robloxId').lean().catch(() => null);
+      if (mine?.robloxId) {
+        const others = await Verification.find({ robloxId: String(mine.robloxId), discordId: { $ne: member.id } }).select('discordId').lean().catch(() => []);
+        const otherIds = [...new Set((others || []).map((o) => String(o.discordId)).filter(Boolean))];
+        if (otherIds.length) {
+          const checkIds = [member.id, ...otherIds];
+          const [sb, tb, mc] = await Promise.all([
+            StaffBlacklist.find({ discordId: { $in: checkIds } }).select('discordId').lean().catch(() => []),
+            TicketBlacklist.find({ $or: [{ discordId: { $in: checkIds } }, { userId: { $in: checkIds } }] }).lean().catch(() => []),
+            ModCase.find({ userId: { $in: checkIds }, action: 'ban' }).select('userId').lean().catch(() => []),
+          ]);
+          const badIds = new Set([
+            ...(sb || []).filter((x) => x.active !== false).map((x) => String(x.discordId)),
+            ...(tb || []).map((x) => String(x.discordId || x.userId)),
+            ...(mc || []).map((x) => String(x.userId)),
+          ]);
+          const guildBannedIds = [];
+          for (const oid of otherIds) {
+            const ban = await member.guild.bans.fetch(oid).catch(() => null);
+            if (ban) guildBannedIds.push(oid);
+          }
+          if (badIds.size || guildBannedIds.length) {
+            const { resolveWatchdogChannel } = require('../utils/watchdog');
+            const { channel } = await resolveWatchdogChannel(client, member.guild).catch(() => ({}));
+            if (channel) {
+              const container = new ContainerBuilder().addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(
+                  `<:hazard:1516053028258451456> **Join-time alt flag — ${member.user.username}**
+` +
+                  `> <@${member.id}> joined with Roblox ID \`${mine.robloxId}\`, which is also linked to: ${otherIds.map((id) => `<@${id}>`).join(', ')}
+` +
+                  (badIds.size ? `> **Blacklisted/banned links:** ${[...badIds].map((id) => `<@${id}>`).join(', ')}
+` : '') +
+                  (guildBannedIds.length ? `> **Currently banned from this server:** ${guildBannedIds.map((id) => `<@${id}>`).join(', ')}
+` : '') +
+                  `-# Automated join-time alt check (shared Roblox link graph). Review before assigning roles.`
+                )
+              );
+              await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error('join-time alt check fault:', err.message);
+  }
+
   try {
     const WELCOME_CHANNEL_ID = '1459609015381131430';
     const welcomeChannel = await member.guild.channels.fetch(WELCOME_CHANNEL_ID).catch(() => null);

@@ -32,6 +32,7 @@ const buttonHandlers = [
   ...require('./buttons/verification'),
   ...require('./buttons/marketplace'),
   ...require('./buttons/report'),
+  ...require('./buttons/watchdog'),
   ...require('./buttons/hrApproval'), // <-- ADDED
 ];
 const modalHandlers = [

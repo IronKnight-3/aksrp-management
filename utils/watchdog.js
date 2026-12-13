@@ -1,5 +1,6 @@
-const { ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, StringSelectMenuBuilder, MessageFlags, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
+const { ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
 const { SectionBuilder, ThumbnailBuilder } = require('@discordjs/builders');
+const mongoose = require('mongoose');
 const WatchdogAlert = require('../models/WatchdogAlert');
 const erlc = require('./erlc');
 
@@ -40,6 +41,40 @@ const DEFAULT_WATCHDOG_CHANNEL_ID = '1579531681126424676';
 // new kills sooner). GUARD: tickRunning prevents overlap pile-ups if a
 // slow ER:LC/Groq call outlasts the interval.
 const POLL_MS = 20000;
+// Watchdog tuning (Administration → Watchdog on the dashboard writes
+// GuildConfig.settings.watchdog; env off-switches always win over the
+// panel for the three scanners). Cached 30s per guild.
+const DEFAULT_WATCHDOG_SETTINGS = { pollSeconds: 20, heuristicMinKills: 2, massMinKills: 3, heuristicWindowMinutes: 10, aiKills: true, avatarScan: true, avatarVision: true, nameScan: true };
+const _wdSettingsCache = new Map();
+async function loadWatchdogSettings(guildId) {
+  const now = Date.now();
+  const hit = _wdSettingsCache.get(guildId);
+  if (hit && now - hit.at < 30000) return hit.settings;
+  let saved = {};
+  try {
+    const { getGuildConfig } = require('./guildConfig');
+    const cfg = await getGuildConfig(guildId);
+    if (cfg?.settings?.watchdog && typeof cfg.settings.watchdog === 'object' && !Array.isArray(cfg.settings.watchdog)) saved = cfg.settings.watchdog;
+  } catch { /* defaults */ }
+  const num = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.floor(n))) : d; };
+  const bool = (v, d) => (v === undefined || v === null) ? d : !!v;
+  const settings = {
+    pollSeconds: num(saved.pollSeconds, DEFAULT_WATCHDOG_SETTINGS.pollSeconds, 10, 300),
+    heuristicMinKills: num(saved.heuristicMinKills, DEFAULT_WATCHDOG_SETTINGS.heuristicMinKills, 2, 20),
+    massMinKills: num(saved.massMinKills, DEFAULT_WATCHDOG_SETTINGS.massMinKills, 3, 50),
+    heuristicWindowMinutes: num(saved.heuristicWindowMinutes, DEFAULT_WATCHDOG_SETTINGS.heuristicWindowMinutes, 1, 60),
+    aiKills: bool(saved.aiKills, true),
+    avatarScan: bool(saved.avatarScan, true) && process.env.WATCHDOG_AVATAR_SCAN !== 'off',
+    avatarVision: bool(saved.avatarVision, true) && process.env.WATCHDOG_AVATAR_VISION !== 'off',
+    nameScan: bool(saved.nameScan, true) && process.env.WATCHDOG_NAME_SCAN !== 'off',
+  };
+  if (settings.massMinKills < settings.heuristicMinKills) settings.massMinKills = settings.heuristicMinKills + 1;
+  _wdSettingsCache.set(guildId, { at: now, settings });
+  return settings;
+}
+function evidenceButton(alertId) {
+  return new ButtonBuilder().setCustomId(`watchdog_evidence:${alertId}`).setLabel('Evidence pack').setStyle(ButtonStyle.Secondary);
+}
 const SEEN_CAP = 5000;
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
@@ -422,6 +457,76 @@ async function analyzeAvatarWithVision(username, imageUrl) {
   return parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
 }
 
+// Vision-checks a ban-appeal evidence screenshot: does it support the
+// appeal, or undermine it? Returns {flagged, note} or null (vision off).
+async function analyzeAppealScreenshot(imageUrl, context = '') {
+  const parsed = await analyzeImageWithVision({
+    logTag: 'appeal-vision',
+    imageUrl,
+    systemPrompt: 'You moderate a Roblox ER:LC roleplay server and are shown a screenshot submitted as evidence with a ban appeal. Decide whether the screenshot SUPPORTS the appeal (shows the player was framed, in a different game, a mistaken identity, or otherwise not actually breaking the rules) or UNDERMINES it (shows them breaking rules, unrelated/stock/blank content, or a different person/game than claimed). Flag it ONLY if the screenshot undermines the appeal or clearly does not support it. If flagged, reply exactly {"flagged": true, "reason": "one short sentence why it undermines the appeal"}. Otherwise reply {"flagged": false, "reason": "one short sentence on what it shows and how it supports the appeal"}.',
+    userText: `Ban appeal evidence screenshot${context ? ` (${context})` : ''}. Does it support the appeal?`,
+  });
+  if (!parsed) return null;
+  const reason = String(parsed.reason || '').slice(0, 300);
+  if (!reason) return null;
+  return {
+    flagged: !!parsed.flagged,
+    note: parsed.flagged
+      ? `AI vision: screenshot undermines the appeal — ${reason}`
+      : `AI vision: screenshot appears to support the appeal — ${reason}`,
+  };
+}
+
+// One-click evidence pack for a watchdog alert (the "Evidence pack"
+// button on the alert card): flagged kills, alert history, avatar
+// renders, matching in-game command/join log entries and the last
+// known map position. Best-effort per section; never throws.
+async function buildEvidencePack(guild, alert) {
+  const lines = [];
+  const targetId = String(alert.targetRobloxId || '');
+  const targetName = String(alert.targetUsername || 'Unknown');
+  lines.push(`**Target:** ${targetName}${targetId ? ` (\`${targetId}\`)` : ''}`);
+  if (targetId) lines.push(`**Profile:** https://www.roblox.com/users/${targetId}/profile`);
+  lines.push(`**Type:** ${alert.alertType || 'Alert'} · **Suggested punishment:** ${alert.suggestedPunishment || '—'} · **Status:** ${alert.status || 'pending'}`);
+  if (alert.createdAt) lines.push(`**Flagged:** <t:${Math.floor(new Date(alert.createdAt).getTime() / 1000)}:R>`);
+  if (alert.aiReason) lines.push(`**Reason:** ${String(alert.aiReason).slice(0, 600)}`);
+  const kills = Array.isArray(alert.recentKills) ? alert.recentKills : [];
+  if (kills.length) lines.push(`**Kills at flag time**\n\`\`\`\n${kills.slice(0, 10).join('\n').slice(0, 1200)}\n\`\`\``);
+  if (targetId) {
+    const past = await WatchdogAlert.countDocuments({ guildId: guild.id, targetRobloxId: targetId }).catch(() => 0);
+    lines.push(`**Total watchdog alerts for this player:** ${past}`);
+    const [fullBody, headshot] = await Promise.all([
+      robloxFullBodyUrl(targetId).catch(() => null),
+      robloxHeadshotUrl(targetId).catch(() => null),
+    ]);
+    if (fullBody) lines.push(`**Avatar render:** ${fullBody}`);
+    if (headshot) lines.push(`**Headshot:** ${headshot}`);
+  }
+  const matchesTarget = (e) => {
+    try {
+      const s = JSON.stringify(e).toLowerCase();
+      return (targetName && targetName !== 'Unknown' && s.includes(targetName.toLowerCase())) || (targetId && s.includes(targetId));
+    } catch { return false; }
+  };
+  try {
+    const logs = await erlc.getCommandLogs(guild.id).catch(() => []);
+    const hits = (Array.isArray(logs) ? logs : []).filter(matchesTarget).slice(-8);
+    if (hits.length) lines.push(`**Recent in-game commands mentioning them**\n\`\`\`\n${hits.map((e) => JSON.stringify(e).slice(0, 200)).join('\n').slice(0, 1400)}\n\`\`\``);
+  } catch { /* best-effort */ }
+  try {
+    const logs = await erlc.getJoinLogs(guild.id).catch(() => []);
+    const hits = (Array.isArray(logs) ? logs : []).filter(matchesTarget).slice(-5);
+    if (hits.length) lines.push(`**Recent join-log entries**\n\`\`\`\n${hits.map((e) => JSON.stringify(e).slice(0, 200)).join('\n').slice(0, 1000)}\n\`\`\``);
+  } catch { /* best-effort */ }
+  try {
+    const MapSample = mongoose.models.MapSample || mongoose.model('MapSample', new mongoose.Schema({}, { strict: false }));
+    const sample = await MapSample.findOne({ guildId: guild.id }).sort({ at: -1 }).lean().catch(() => null);
+    const pt = (sample?.points || []).find((p) => String(p?.n || '').toLowerCase() === targetName.toLowerCase());
+    if (pt) lines.push(`**Last known map position:** x ${pt.x}, z ${pt.z}${sample?.at ? ` (sample <t:${Math.floor(new Date(sample.at).getTime() / 1000)}:R>)` : ''}`);
+  } catch { /* best-effort */ }
+  return lines.join('\n\n');
+}
+
 // Vision-checks a player-report evidence screenshot. Returns a short note
 // for staff (or null when vision is off / nothing telling is visible).
 // Never throws; the report flow proceeds regardless.
@@ -526,7 +631,7 @@ async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Av
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id)));
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id)));
 
   const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
     console.error(`[Watchdog] ${guild.name}: failed to post avatar alert:`, err.message);
@@ -538,9 +643,11 @@ async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Av
 
 async function scanAvatarsForGuild(client, guild) {
   if (process.env.WATCHDOG_AVATAR_SCAN === 'off') return;
+  const wdSettings = await loadWatchdogSettings(guild.id).catch(() => null);
+  if (wdSettings?.avatarScan === false) return;
   const blocklist = avatarBlocklistTerms();
-  const visionOn = !!process.env.GROQ_API_KEY && process.env.WATCHDOG_AVATAR_VISION !== 'off';
-  const nameScanOn = process.env.WATCHDOG_NAME_SCAN !== 'off';
+  const visionOn = !!process.env.GROQ_API_KEY && process.env.WATCHDOG_AVATAR_VISION !== 'off' && wdSettings?.avatarVision !== false;
+  const nameScanOn = process.env.WATCHDOG_NAME_SCAN !== 'off' && wdSettings?.nameScan !== false;
   if (!blocklist.length && !visionOn && !nameScanOn) {
     logThrottled(`avatar-idle-${guild.id}`, `[Watchdog] ${guild.name}: avatar scan idle — no blocklist terms configured and vision check off (set GROQ_API_KEY).`);
     return;
@@ -735,13 +842,15 @@ async function processGuild(client, guild) {
 
   // Deterministic heuristic (works even without a Groq key, and catches
   // repeats the AI might rationalize away): same killer >=2x in 10 min.
+  const wdSettings = await loadWatchdogSettings(guild.id).catch(() => null);
+  const wdWindowMs = (wdSettings?.heuristicWindowMinutes || DEFAULT_WATCHDOG_SETTINGS.heuristicWindowMinutes) * 60e3;
   const counts = new Map();
   let anyParsableTimestamp = false;
   for (const k of killLogs) {
     const t = Date.parse(k.Timestamp);
     if (!Number.isNaN(t)) {
       anyParsableTimestamp = true;
-      if (Date.now() - t <= 10 * 60e3) {
+      if (Date.now() - t <= wdWindowMs) {
         const id = String(k.Killer || '?');
         counts.set(id, (counts.get(id) || 0) + 1);
       }
@@ -756,11 +865,13 @@ async function processGuild(client, guild) {
     }
   }
   const topEntry = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] || [null, 0];
-  const heuristicFlag = topEntry[1] >= 2 && topEntry[0]
-    ? { target: topEntry[0], type: topEntry[1] >= 3 ? 'Mass RDM' : 'RDM', reason: `${topEntry[1]} kills by the same player in the last 10 minutes (heuristic detection).` }
+  const wdMinKills = wdSettings?.heuristicMinKills || DEFAULT_WATCHDOG_SETTINGS.heuristicMinKills;
+  const wdMassKills = wdSettings?.massMinKills || DEFAULT_WATCHDOG_SETTINGS.massMinKills;
+  const heuristicFlag = topEntry[1] >= wdMinKills && topEntry[0]
+    ? { target: topEntry[0], type: topEntry[1] >= wdMassKills ? 'Mass RDM' : 'RDM', reason: `${topEntry[1]} kills by the same player in the last ${Math.round(wdWindowMs / 60000)} minutes (heuristic detection).` }
     : null;
 
-  const aiResult = await analyzeKillsWithAI(newKills).catch(() => null);
+  const aiResult = wdSettings?.aiKills === false ? null : await analyzeKillsWithAI(newKills).catch(() => null);
   const verdict = aiResult || heuristicFlag;
   if (!verdict) return; // lone kill with no pattern = normal gameplay
   const flagged = verdict;
@@ -858,7 +969,7 @@ async function processGuild(client, guild) {
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
 
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(selectMenu));
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(selectMenu, evidenceButton(alert._id)));
 
   const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
     console.error(`[Watchdog] ${guild.name}: failed to post alert to #${channel.name}:`, err.message);
@@ -888,14 +999,23 @@ async function processWatchdog(client) {
 }
 
 function startWatchdog(client) {
-  console.log(`[Watchdog] AI Detection loop started (polling every ${Math.round(POLL_MS / 1000)}s, all guilds with an ER:LC key).`);
+  console.log(`[Watchdog] AI Detection loop started (polling every ${Math.round(POLL_MS / 1000)}s by default — tunable in Administration → Watchdog; all guilds with an ER:LC key).`);
   if (!process.env.GROQ_API_KEY) {
     console.warn('[Watchdog] GROQ_API_KEY is not set on the bot host — AI analysis disabled; heuristic detection (repeat kills) still active. Set GROQ_API_KEY in the bot env to enable AI RDM/VDM analysis.');
   }
   console.log(`[Watchdog] Avatar scan ${process.env.WATCHDOG_AVATAR_SCAN === 'off' ? 'DISABLED (WATCHDOG_AVATAR_SCAN=off)' : 'armed'} — blocklist: ${process.env.WATCHDOG_AVATAR_BLOCKLIST ? 'env override' : 'built-in defaults'} (${avatarBlocklistTerms().length} terms); vision check ${process.env.GROQ_API_KEY && process.env.WATCHDOG_AVATAR_VISION !== 'off' ? 'on' : 'off (set GROQ_API_KEY to enable)'}; name scan ${process.env.WATCHDOG_NAME_SCAN === 'off' ? 'off' : 'on'}.`);
-  // First tick shortly after startup to seed seen-kills, then poll.
-  setTimeout(() => { processWatchdog(client).catch(() => null); }, 5000);
-  setInterval(() => { processWatchdog(client).catch(() => null); }, POLL_MS);
+  // Dynamic cadence: first tick shortly after startup to seed seen-kills,
+  // then re-read the panel pollSeconds before every wait so tuning
+  // changes apply without a restart.
+  const scheduleNext = async () => {
+    let ms = POLL_MS;
+    try {
+      const gid = process.env.GUILD_ID || client.guilds.cache.first()?.id;
+      if (gid) { const s = await loadWatchdogSettings(gid).catch(() => null); if (s?.pollSeconds) ms = Math.min(300000, Math.max(10000, s.pollSeconds * 1000)); }
+    } catch { /* default cadence */ }
+    setTimeout(async () => { await processWatchdog(client).catch(() => null); scheduleNext(); }, ms);
+  };
+  setTimeout(async () => { await processWatchdog(client).catch(() => null); scheduleNext(); }, 5000);
 }
 
-module.exports = { startWatchdog, analyzeImageWithVision, analyzeAvatarWithVision, analyzeReportScreenshot };
+module.exports = { startWatchdog, analyzeImageWithVision, analyzeAvatarWithVision, analyzeReportScreenshot, analyzeAppealScreenshot, buildEvidencePack, loadWatchdogSettings, resolveWatchdogChannel, DEFAULT_WATCHDOG_SETTINGS };

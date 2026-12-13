@@ -1,8 +1,9 @@
 const { SlashCommandBuilder, MessageFlags, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
 const BotControl = require('../models/BotControl');
+const WebDeveloper = require('../models/WebDeveloper');
 const { buildVersionLabel, resolveBotCommit } = require('../utils/botControl');
 
-const DEVELOPER_ID = '1173697225914859642';
+const OWNER_ID = '1173697225914859642';
 
 // Live build version — stamped into BotControl on every boot by
 // core/ready.js via buildVersionLabel (single source of truth, rolls
@@ -28,6 +29,16 @@ function formatUptime(ms) {
   return parts.join(' ');
 }
 
+// Resolve a display username WITHOUT ever producing a mention — /about
+// can be run in public channels, and mentioning the owner/developers
+// there would ping them. Falls back to the raw ID in code ticks.
+async function plainName(client, id) {
+  const cached = client.users.cache.get(id);
+  if (cached?.username) return cached.username;
+  const u = await client.users.fetch(id).catch(() => null);
+  return u?.username || String(id);
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('about')
@@ -40,6 +51,35 @@ module.exports = {
     const guildCount = client.guilds.cache.size;
     const nowUnix = Math.floor(Date.now() / 1000);
     const botVersion = await liveBotVersion(interaction.guildId);
+    const commandCount = client.commands?.size || null;
+
+    const ownerName = await plainName(client, OWNER_ID).catch(() => OWNER_ID);
+    const devRows = interaction.guildId
+      ? await WebDeveloper.find({ guildId: interaction.guildId }).select('discordId').lean().catch(() => [])
+      : [];
+    const devNames = [];
+    for (const row of devRows || []) {
+      const id = String(row.discordId || '');
+      if (!id || id === OWNER_ID) continue;
+      devNames.push(await plainName(client, id).catch(() => id));
+    }
+    const developersLine = devNames.length
+      ? devNames.map((n) => `\`${n}\``).join(', ')
+      : 'none granted yet';
+
+    const infoLines = [
+      `> **Version:** \`${botVersion}\``,
+      `> **Owner:** \`${ownerName}\``,
+      `> **Web Developers:** ${developersLine}`,
+      `> **Uptime:** \`${uptimeStr}\``,
+      `> **Latency:** \`${wsPing}ms\``,
+      `> **Servers:** \`${guildCount}\``,
+    ];
+    if (commandCount) infoLines.push(`> **Commands:** \`${commandCount}\``);
+    infoLines.push(
+      `> **Node.js:** \`${process.version}\``,
+      `> **discord.js:** \`v${require('discord.js').version}\``,
+    );
 
     const container = new ContainerBuilder()
       .addTextDisplayComponents(
@@ -50,24 +90,19 @@ module.exports = {
       )
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          `> **Version:** \`${botVersion}\`\n` +
-          `> **Developer:** <@${DEVELOPER_ID}>\n` +
-          `> **Uptime:** \`${uptimeStr}\`\n` +
-          `> **Latency:** \`${wsPing}ms\`\n` +
-          `> **Servers:** \`${guildCount}\`\n` +
-          `> **Node.js:** \`${process.version}\`\n` +
-          `> **discord.js:** \`v${require('discord.js').version}\``
-        )
+        new TextDisplayBuilder().setContent(infoLines.join('\n'))
       )
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`-# Requested <t:${nowUnix}:R>`)
+        new TextDisplayBuilder().setContent(
+          `-# The owner and Web Developers are listed by name only — this command never pings anyone.\n-# Requested <t:${nowUnix}:R>`
+        )
       );
 
     return interaction.reply({
       components: [container],
-      flags: MessageFlags.IsComponentsV2
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] }
     });
   }
 };

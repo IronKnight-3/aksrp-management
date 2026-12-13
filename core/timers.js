@@ -42,6 +42,23 @@ try {
   setTimeout(runChangelogRelay, 10000);
   setInterval(runChangelogRelay, 30000);
 } catch {}
+// Handbook change posts: API writes HandbookChangePost rows on edits;
+// the bot relays them to the staff changelog channel.
+try {
+  const { relayHandbookPosts } = require('../utils/handbookRelay');
+  const runHandbookRelay = () => relayHandbookPosts(client).catch((err) => console.error('[HandbookRelay]', err.message));
+  setTimeout(runHandbookRelay, 15000);
+  setInterval(runHandbookRelay, 30000);
+} catch {}
+// Appeal screenshot vision: pending appeals with image evidence get an
+// AI vision note (supports vs undermines the appeal) saved on the doc;
+// undermining screenshots also get a follow-up in the appeal log channel.
+try {
+  const { scanPendingAppealVision } = require('../utils/appealVision');
+  const runAppealVision = () => scanPendingAppealVision(client).catch((err) => console.error('[AppealVision]', err.message));
+  setTimeout(runAppealVision, 20000);
+  setInterval(runAppealVision, 30000);
+} catch {}
 // Idle on-duty detection: flags staff clocked in + in-game who have
 // not moved for 10+ minutes to management in the watchdog channel.
 try {
