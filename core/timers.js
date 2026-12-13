@@ -32,6 +32,16 @@ setInterval(() => { processErlcCommandQueue().catch(() => null); }, 2000);
 // Dashboard automation rules (Administration → Automations): evaluated
 // every minute; each triggering event fires a rule exactly once.
 setInterval(() => { try { require('../utils/automation').evaluateAutomations(process.env.GUILD_ID).catch(() => null); } catch {} }, 60000);
+
+// Web changelog → Discord relay: newly published changelog entries
+// (Administration → Changelog on the dashboard) post to the Discord
+// changelog channel as ComponentsV2 containers, exactly once.
+try {
+  const { relayChangelogEntries } = require('../utils/changelogRelay');
+  const runChangelogRelay = () => relayChangelogEntries(client).catch((err) => console.error('[ChangelogRelay]', err.message));
+  setTimeout(runChangelogRelay, 10000);
+  setInterval(runChangelogRelay, 30000);
+} catch {}
 const { retryUnpostedAutomaticTerminationRequests } = require('../utils/infractionApprovals');
 
 // Re-assert the quarantine role's channel denies periodically in case

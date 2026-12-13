@@ -39,7 +39,13 @@ const schema = new mongoose.Schema({
   // Sequential build counter, incremented once per boot in core/ready.js.
   // The dashboard version is derived from it ("1.<seq>") because the
   // hosting panel cannot resolve a git commit at runtime.
-  botBuildSeq: { type: Number, default: 0 }
+  botBuildSeq: { type: Number, default: 0 },
+  // Web-changelog Discord relay watermark (utils/changelogRelay.js):
+  // stamped the first time the relay poll runs. Only entries whose
+  // publish event (publishedAt || createdAt) is after this are posted
+  // to Discord, so flipping the relay on never floods the channel
+  // with the pre-existing changelog history.
+  changelogRelayInitializedAt: { type: Date, default: null }
 });
 
 module.exports = mongoose.model('BotControl', schema);
