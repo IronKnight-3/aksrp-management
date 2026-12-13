@@ -378,7 +378,7 @@ if (!BOT_TOKEN || !MONGO_URI) {
 // and every ready event.
 const restClient = new REST({ version: '10' }).setToken(BOT_TOKEN);
 
-const mongooseConnection = mongoose.connect(MONGO_URI)
+const mongooseConnection = mongoose.connect(MONGO_URI, { maxPoolSize: 20 })
   .then(() => {
     console.log('Linked with server backend clusters.');
     return mongoose;

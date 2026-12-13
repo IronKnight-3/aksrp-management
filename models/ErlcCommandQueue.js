@@ -7,5 +7,6 @@ const mongoose = require('mongoose');
 // dashboard API's host IP is not the allowlisted one. See
 // utils/erlcCommandQueue.js (processor) and the API's runErlcCommand.
 const erlcCommandQueueSchema = new mongoose.Schema({}, { strict: false });
+erlcCommandQueueSchema.index({ guildId: 1, status: 1, createdAt: 1 });
 
 module.exports = mongoose.models.ErlcCommandQueue || mongoose.model('ErlcCommandQueue', erlcCommandQueueSchema);

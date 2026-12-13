@@ -43,4 +43,6 @@ const giveawaySchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+giveawaySchema.index({ ended: 1, endTime: 1 });
+
 module.exports = mongoose.model('Giveaway', giveawaySchema);

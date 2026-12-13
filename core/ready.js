@@ -18,7 +18,13 @@ client.once('clientReady', async () => {
         const BotControlModel = require('../models/BotControl');
         const prev = await BotControlModel.findOne({ guildId: hbGuildId }).select('botVersion').lean().catch(() => null);
         await touchBotHeartbeat(hbGuildId, { botVersion, botStartedAt: startedAt });
-        try { await require('../models/BotDeploy').create({ guildId: hbGuildId, commit: botVersion, startedAt }); } catch {}
+        try {
+          const BotDeployModel = require('../models/BotDeploy');
+          await BotDeployModel.create({ guildId: hbGuildId, commit: botVersion, startedAt });
+          // Keep the deploy history bounded (newest 200 boots).
+          const stale = await BotDeployModel.find({ guildId: hbGuildId }).sort({ startedAt: -1 }).skip(200).select('_id').lean();
+          if (stale.length) await BotDeployModel.deleteMany({ _id: { $in: stale.map((d) => d._id) } });
+        } catch (e) { console.warn('[ready] BotDeploy write failed:', e.message); }
         // One-time deploy confirmation DM to the server owner when the
         // commit actually changed — no need to watch the host console
         // after every push. Delayed so startup panels are up first.

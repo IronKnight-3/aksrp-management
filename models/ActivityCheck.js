@@ -12,4 +12,6 @@ const activityCheckSchema = new mongoose.Schema({
   ended: { type: Boolean, default: false }
 });
 
+activityCheckSchema.index({ ended: 1, expiresAt: 1 });
+
 module.exports = mongoose.model('ActivityCheck', activityCheckSchema);
