@@ -25,6 +25,10 @@ module.exports = [
         if (trainerId !== interaction.user.id) {
           return interaction.reply({ content: 'This training result form belongs to another trainer.', flags: MessageFlags.Ephemeral });
         }
+        // Nobody records their own result, even with the trainer role.
+        if (traineeId === interaction.user.id) {
+          return interaction.reply({ content: 'You cannot record your own training result. The trainer hosting this training records it.', flags: MessageFlags.Ephemeral });
+        }
         if (!interaction.member.roles.cache.has(training.STAFF_TRAINER_ROLE_ID)) {
           return interaction.reply({ content: `Only members with <@&${training.STAFF_TRAINER_ROLE_ID}> may submit results.`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
         }
