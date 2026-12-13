@@ -82,7 +82,7 @@ module.exports = {
     const featuresText =
       `**What this bot does**
 ` +
-      `AKSRP's all-in-one staff toolkit — moderation (infractions, reports, tickets, appeals), on-duty shifts with quota tracking, staff trainings and handbooks, and an ER:LC watchdog that flags mass-RDM/VDM, suspicious names and bad avatars for staff review. It also powers the multi-department CAD (LEO / FD / DOT / civilian characters with live map, economy and court) shared with the web dashboard — issue something in Discord and it shows on the site, and vice versa.`;
+      `- Staff Management\n- Sessions & Quota\n- ER:LC Moderation\n- Discord Moderation\n- Applications\n- Tickets & Appeals\n- Staff Trainings & Handbooks\n- CAD — LEO / FD / DOT / Civilian\n- Giveaways\n- Automations & Audits`;
 
     const container = new ContainerBuilder()
       .addTextDisplayComponents(
