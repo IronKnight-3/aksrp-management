@@ -775,6 +775,32 @@ async function unrestrictInvestigationTicket(guild, doc, endedById, newStatus) {
         ...v2, allowedMentions: { parse: [] }
       }).catch(() => null);
     }
+    // Rewrite the opening panel's "investigation has been opened"
+    // sentence so the ticket stops reading as ongoing (the note
+    // above alone left the panel contradicting the case status).
+    try {
+      if (channel && ticket.openingMessageId) {
+        const opening = await channel.messages.fetch(ticket.openingMessageId).catch(() => null);
+        const raw = opening?.components?.[0]?.toJSON?.();
+        if (raw) {
+          let changed = false;
+          const verdict = newStatus === 'voided' ? 'voided' : 'concluded';
+          const walk = (node) => {
+            if (!node || typeof node !== 'object') return;
+            if (node.type === 10 && typeof node.content === 'string') {
+              const next = node.content.replace(
+                /A staff investigation \(Case #\d+\) has been opened for <@\d+>\. Please discuss anything regarding it here and remain respectful\. Only staff can close this ticket\./,
+                `The staff investigation (Case #${doc.caseNumber}) has been ${verdict}. Only staff can close this ticket.`,
+              );
+              if (next !== node.content) { node.content = next; changed = true; }
+            }
+            for (const key of ['components', 'items']) if (Array.isArray(node[key])) node[key].forEach(walk);
+          };
+          walk(raw);
+          if (changed) await opening.edit({ components: [raw], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+        }
+      }
+    } catch {}
   } catch (err) {
     console.error('[Infractions] Failed to update investigation ticket:', err.message);
   }
