@@ -86,9 +86,9 @@ async function tick(client) {
     const players = Array.isArray(info?.Players) ? info.Players : Array.isArray(info?.players) ? info.players : [];
     const byRobloxId = new Map();
     for (const p of players) {
-      const x = p?.Location?.LocationX ?? p?.Location?.x;
-      const z = p?.Location?.LocationZ ?? p?.Location?.z;
-      if (typeof x !== 'number' || typeof z !== 'number') continue;
+      const x = Number(p?.Location?.LocationX ?? p?.Location?.x ?? p?.Location?.X ?? p?.LocationX ?? p?.X ?? p?.x);
+      const z = Number(p?.Location?.LocationZ ?? p?.Location?.z ?? p?.Location?.Z ?? p?.LocationZ ?? p?.Z ?? p?.z);
+      if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
       const rawName = String(p?.Player || p?.player || p?.Username || p?.username || '');
       const [uname, uid] = rawName.split(':');
       const robloxId = String(p?.RobloxId ?? p?.robloxId ?? p?.UserId ?? ((uid && /^\d+$/.test(uid)) ? uid : '') ?? '');
