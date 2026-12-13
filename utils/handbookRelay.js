@@ -19,7 +19,7 @@ async function resolveStaffChannel(client) {
   if (!guild) return null;
   await guild.channels.fetch().catch(() => null);
   const hits = guild.channels.cache
-    .filter((c) => c.isTextBased() && typeof c.send === 'function' && String(c.name || '').toLowerCase().includes('staff') && String(c.name || '').toLowerCase().includes('changelog'))
+    .filter((c) => { const n = String(c.name || '').toLowerCase(); return c.isTextBased() && typeof c.send === 'function' && n.includes('staff') && (n.includes('changelog') || n.includes('change-log') || n.includes('change_log') || n.includes('announcement')); })
     .sort((a, b) => ((a.position ?? 0) - (b.position ?? 0)) || (a.id < b.id ? -1 : 1));
   const found = hits.first() || null;
   if (found) console.log(`[HandbookRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${found.name} (${found.id}) found by name.`);

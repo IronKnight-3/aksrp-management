@@ -119,6 +119,9 @@ async function resolveChannelByName(client, guildId, predicate) {
 }
 
 const isStaffChangelogName = (n) => n.includes('staff') && (n.includes('changelog') || n.includes('change-log') || n.includes('change_log'));
+// The actual channel is named "Staff Announcements" — accept that too
+// (second tier, after the changelog-named match above).
+const isStaffAnnouncementName = (n) => n.includes('staff') && n.includes('announcement');
 const isPublicChangelogName = (n) => n.includes('changelog') && !n.includes('staff');
 
 // When an audience's channel can't be resolved at all, stamp the
@@ -294,8 +297,12 @@ async function relayChangelogEntries(client) {
       staffChannel = await resolveChannelByName(client, guildId, isStaffChangelogName).catch(() => null);
       if (staffChannel) console.log(`[ChangelogRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${staffChannel.name} (${staffChannel.id}) found by name.`);
     }
+    if (!staffChannel) {
+      staffChannel = await resolveChannelByName(client, guildId, isStaffAnnouncementName).catch(() => null);
+      if (staffChannel) console.log(`[ChangelogRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${staffChannel.name} (${staffChannel.id}) found by name (staff announcements).`);
+    }
     if (!publicChannel) await stampAudienceError('public', `Discord changelog channel not found (ID ${CHANGELOG_CHANNEL_ID} and no #changelog channel by name).`);
-    if (!staffChannel) await stampAudienceError('staff', `Staff changelog channel not found (ID ${STAFF_CHANGELOG_CHANNEL_ID} and no #staff-changelog channel by name).`);
+    if (!staffChannel) await stampAudienceError('staff', `Staff changelog channel not found (ID ${STAFF_CHANGELOG_CHANNEL_ID} and no #staff-changelog/#staff-announcements channel by name).`);
     const channels = { public: publicChannel, staff: staffChannel };
     if (!publicChannel && !staffChannel) {
       if (Date.now() - lastChannelErrorLogAt > 10 * 60 * 1000) {
@@ -310,8 +317,8 @@ async function relayChangelogEntries(client) {
         console.error(`[ChangelogRelay] ${!publicChannel ? `Public changelog channel ${CHANGELOG_CHANNEL_ID}` : `Staff changelog channel ${STAFF_CHANGELOG_CHANNEL_ID}`} unavailable (missing or not text-based); that audience will retry next poll.`);
         if (!staffChannel) {
           const guild = client.guilds.cache.get(guildId);
-          const visible = guild ? guild.channels.cache.filter((c) => c.isTextBased()).map((c) => `#${c.name}`).filter((n) => /staff|changelog/i.test(n)) : [];
-          console.error(`[ChangelogRelay] Text channels matching /staff|changelog/ visible to the bot: ${visible.join(', ') || '(none)'}. If the staff changelog channel is private, grant the bot's role View Channel + Send Messages there.`);
+          const visible = guild ? guild.channels.cache.filter((c) => c.isTextBased()).map((c) => `#${c.name} (${c.id})`).filter((n) => /staff|changelog|announcement/i.test(n)) : [];
+          console.error(`[ChangelogRelay] Text channels matching /staff|changelog|announcement/ visible to the bot: ${visible.join(', ') || '(none)'}.`);
         }
       }
     }
