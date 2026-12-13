@@ -59,6 +59,14 @@ try {
   setTimeout(runAppealVision, 20000);
   setInterval(runAppealVision, 30000);
 } catch {}
+// Recertification reminders: daily sweep DMing members whose training
+// recert (last pass + configured days) is due within 14 days/overdue.
+try {
+  const { runRecertReminders } = require('../utils/recertReminders');
+  const runRecert = () => runRecertReminders(client).catch((err) => console.error('[Recert]', err.message));
+  setTimeout(runRecert, 60000);
+  setInterval(runRecert, 24 * 3600000);
+} catch {}
 // Idle on-duty detection: flags staff clocked in + in-game who have
 // not moved for 10+ minutes to management in the watchdog channel.
 try {

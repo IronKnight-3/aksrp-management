@@ -42,6 +42,7 @@ const guildConfigSchema = new mongoose.Schema({
     verifyHoldAlt:     { type: Boolean, default: false }, // alt detection: hold verification when the Roblox account links to a blacklisted/banned Discord
     trainingMinPlayers: { type: Number, default: null }, // min ER:LC players to publish a training announcement (Administration → Training Requirements; null = 30)
     trainingQuizPassScore: { type: Number, default: null }, // correct answers needed to pass the training quiz (null = all questions). Passing awards NO role — the quiz is only one part of a training.
+    trainingRecertDays: { type: Number, default: null }, // days since last passed training before recertification is due (Administration → Training Requirements; null = 90)
     // Watchdog tuning (Administration → Watchdog). Loose object; null =
     // bot defaults. Keys: pollSeconds, heuristicMinKills, massMinKills,
     // heuristicWindowMinutes, aiKills, avatarScan, avatarVision, nameScan.

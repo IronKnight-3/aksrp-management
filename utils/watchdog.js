@@ -75,6 +75,9 @@ async function loadWatchdogSettings(guildId) {
 function evidenceButton(alertId) {
   return new ButtonBuilder().setCustomId(`watchdog_evidence:${alertId}`).setLabel('Evidence pack').setStyle(ButtonStyle.Secondary);
 }
+function caseButton(alertId) {
+  return new ButtonBuilder().setCustomId(`watchdog_case:${alertId}`).setLabel('Open case').setStyle(ButtonStyle.Primary);
+}
 const SEEN_CAP = 5000;
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
@@ -631,7 +634,7 @@ async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Av
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id)));
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id), caseButton(alert._id)));
 
   const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
     console.error(`[Watchdog] ${guild.name}: failed to post avatar alert:`, err.message);
@@ -969,7 +972,7 @@ async function processGuild(client, guild) {
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
 
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(selectMenu, evidenceButton(alert._id)));
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(selectMenu, evidenceButton(alert._id), caseButton(alert._id)));
 
   const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
     console.error(`[Watchdog] ${guild.name}: failed to post alert to #${channel.name}:`, err.message);
