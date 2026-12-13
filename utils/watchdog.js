@@ -431,38 +431,51 @@ function avatarBlocklistTerms() {
 // Shared Groq vision call: send one image + prompt pair, expect a JSON
 // {flagged, reason} reply. Returns the parsed object, or null when vision
 // is unavailable (no key / HTTP error / unparseable). Never throws.
+// Model: GROQ_VISION_MODEL env, else qwen/qwen3.8-27b. Groq shut down
+// llama-4-scout (Jul 2026) and then qwen3.6-27b (Sep 2026); qwen3.8-27b
+// is the current multimodal successor. A 404 model_not_found falls back
+// to qwen3.8 so a stale env value cannot kill vision permanently.
 async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag = 'vision' }) {
   if (!process.env.GROQ_API_KEY || !imageUrl) return null;
-  try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({
-        model: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
-        temperature: 0.1,
-        max_tokens: 300,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: [
-            { type: 'text', text: userText },
-            { type: 'image_url', image_url: { url: imageUrl } }
-          ] }
-        ]
-      })
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      logThrottled(`${logTag}-http`, `[Watchdog] ${logTag} HTTP ${res.status}: ${body.slice(0, 200)} (check GROQ_VISION_MODEL)`);
+  const candidates = [...new Set([process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', 'qwen/qwen3.8-27b'].map((m) => String(m).trim()).filter(Boolean))];
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: 300,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: [
+              { type: 'text', text: userText },
+              { type: 'image_url', image_url: { url: imageUrl } }
+            ] }
+          ]
+        })
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        if (res.status === 404 && i < candidates.length - 1) {
+          logThrottled(`${logTag}-model404`, `[Watchdog] ${logTag}: vision model ${model} unavailable (HTTP 404) \u2014 falling back to ${candidates[i + 1]}. Update GROQ_VISION_MODEL on the bot host.`);
+          continue;
+        }
+        logThrottled(`${logTag}-http`, `[Watchdog] ${logTag} HTTP ${res.status}: ${body.slice(0, 200)} (check GROQ_VISION_MODEL)`);
+        return null;
+      }
+      const data = await res.json().catch(() => null);
+      const raw = data?.choices?.[0]?.message?.content?.trim() || '';
+      return extractJsonObject(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
+    } catch (e) {
+      logThrottled(`${logTag}-err`, `[Watchdog] ${logTag} failed: ${e.message}`);
       return null;
     }
-    const data = await res.json().catch(() => null);
-    const raw = data?.choices?.[0]?.message?.content?.trim() || '';
-    return extractJsonObject(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
-  } catch (e) {
-    logThrottled(`${logTag}-err`, `[Watchdog] ${logTag} failed: ${e.message}`);
-    return null;
   }
+  return null;
 }
 
 async function analyzeAvatarWithVision(username, imageUrl) {
