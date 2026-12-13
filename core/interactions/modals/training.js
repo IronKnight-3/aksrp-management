@@ -124,6 +124,7 @@ module.exports = [
           return interaction.editReply({ content: 'A result was already submitted or the session changed. The role update was rolled back.' });
         }
 
+        const banners = await training.resolveTrainingBanners(interaction.guild).catch(() => null);
         const resultContainer = training.buildTrainingResultContainer({
           traineeId,
           trainerId,
@@ -132,7 +133,7 @@ module.exports = [
           notes,
           trainingId,
           checklist
-        });
+        }, banners);
         const publicMessage = await resultChannel.send({
           components: [resultContainer],
           flags: MessageFlags.IsComponentsV2,
@@ -152,7 +153,7 @@ module.exports = [
         });
 
         const trainerDmSent = await interaction.user.send({
-          components: [training.buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist })],
+          components: [training.buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist }, banners)],
           flags: MessageFlags.IsComponentsV2,
           allowedMentions: { parse: [] }
         }).then(() => true).catch(error => {

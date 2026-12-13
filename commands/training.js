@@ -106,8 +106,9 @@ async function handleAnnounce(interaction) {
   });
 
   try {
+    const banners = await training.resolveTrainingBanners(interaction.guild).catch(() => null);
     const message = await channel.send({
-      components: [training.buildTrainingAnnouncementContainer(record)],
+      components: [training.buildTrainingAnnouncementContainer(record, banners)],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { roles: [training.TRAINEE_ROLE_ID], users: [interaction.user.id], parse: [] }
     });
@@ -185,11 +186,12 @@ async function handleCancel(interaction) {
     console.error(`[Training] Could not update cancelled announcement ${cancelled.trainingId}:`, error.message);
   });
 
+  const banners = await training.resolveTrainingBanners(interaction.guild).catch(() => null);
   const noticeChannel = await interaction.guild.channels.fetch(training.TRAINING_NOTICE_CHANNEL_ID).catch(() => null);
   let noticeSent = false;
   if (noticeChannel?.isTextBased()) {
     noticeSent = !!await noticeChannel.send({
-      components: [training.buildTrainingCancellationContainer({ trainerId: interaction.user.id, trainingId: cancelled.trainingId })],
+      components: [training.buildTrainingCancellationContainer({ trainerId: interaction.user.id, trainingId: cancelled.trainingId }, banners)],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { users: [interaction.user.id], parse: [] }
     }).catch(error => {
@@ -204,7 +206,7 @@ async function handleCancel(interaction) {
     const member = await interaction.guild.members.fetch(attendee.traineeId).catch(() => null);
     if (!member) { dmFailed++; continue; }
     const sent = await member.send({
-      components: [training.buildTrainingCancellationContainer({ trainerId: interaction.user.id, trainingId: cancelled.trainingId })],
+      components: [training.buildTrainingCancellationContainer({ trainerId: interaction.user.id, trainingId: cancelled.trainingId }, banners)],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { parse: [] }
     }).then(() => true).catch(() => false);
@@ -261,8 +263,9 @@ async function handleRequest(interaction) {
     return interaction.editReply({ content: `The training request channel <#${training.TRAINING_REQUEST_CHANNEL_ID}> is unavailable.`, allowedMentions: { parse: [] } });
   }
 
+  const banners = await training.resolveTrainingBanners(interaction.guild).catch(() => null);
   const sent = await channel.send({
-    components: [training.buildTrainingRequestContainer({ requesterId: interaction.user.id, requestedAt: now })],
+    components: [training.buildTrainingRequestContainer({ requesterId: interaction.user.id, requestedAt: now }, banners)],
     flags: MessageFlags.IsComponentsV2,
     allowedMentions: { roles: [training.STAFF_TRAINER_ROLE_ID], users: [interaction.user.id], parse: [] }
   }).catch(async error => {

@@ -13,6 +13,7 @@ const {
 } = require('discord.js');
 
 const StaffTraining = require('../models/StaffTraining');
+const { resolveBannerUrl } = require('./bannerUrls');
 
 const STAFF_TRAINER_ROLE_ID = '1509607296421068890';
 const TRAINEE_ROLE_ID = '1459609014852784441';
@@ -30,6 +31,19 @@ const ATTEND_BUTTON_PREFIX = 'stafftraining_attend_';
 
 function banner(url) {
   return new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(url));
+}
+
+// The hardcoded banner URLs above are signed CDN links that expire
+// ~24h after upload — using them raw is why training banners kept
+// disappearing. Heal them through bannerUrls (fresh URL from the
+// banner channel, cached server-side); builders omit a gallery when
+// its banner can't be resolved instead of posting a dead image.
+async function resolveTrainingBanners(guild) {
+  const [top, bottom] = await Promise.all([
+    resolveBannerUrl(TRAINING_TOP_BANNER_URL, guild).catch(() => null),
+    resolveBannerUrl(TRAINING_BOTTOM_BANNER_URL, guild).catch(() => null),
+  ]);
+  return { top, bottom };
 }
 
 function relativeTimestamp(date) {
@@ -50,9 +64,10 @@ function trainingAnnouncementText(training) {
     `Not attending or arriving late without a valid reason may result in an infraction or removal from the staff team.`;
 }
 
-function buildTrainingAnnouncementContainer(training) {
+function buildTrainingAnnouncementContainer(training, banners) {
   const cancelled = training.status === 'cancelled' || training.status === 'expired';
-  const container = new ContainerBuilder().addMediaGalleryComponents(banner(TRAINING_TOP_BANNER_URL));
+  const container = new ContainerBuilder();
+  if (banners?.top) container.addMediaGalleryComponents(banner(banners.top));
   const section = new SectionBuilder().addTextDisplayComponents(
     new TextDisplayBuilder().setContent(cancelled
       ? `## Staff Training Cancelled\n-# This session is no longer accepting trainees.`
@@ -83,12 +98,12 @@ function buildTrainingAnnouncementContainer(training) {
     .setDisabled(cancelled || (training.attendees || []).length >= training.capacity);
 
   container.addActionRowComponents(new ActionRowBuilder().addComponents(attendanceCount, attendButton))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  if (banners?.bottom) container.addMediaGalleryComponents(banner(banners.bottom));
   return container;
 }
 
-function buildTrainingRequestContainer({ requesterId, requestedAt }) {
+function buildTrainingRequestContainer({ requesterId, requestedAt }, banners) {
   const section = new SectionBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `## Staff training request\n-# CC: <@&${STAFF_TRAINER_ROLE_ID}> | <@${requesterId}>\n` +
@@ -101,23 +116,25 @@ function buildTrainingRequestContainer({ requesterId, requestedAt }) {
         .setLabel('Join in-game')
         .setURL(QUICK_JOIN_URL)
     );
-  return new ContainerBuilder()
-    .addMediaGalleryComponents(banner(TRAINING_TOP_BANNER_URL))
-    .addSectionComponents(section)
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
+  const container = new ContainerBuilder();
+  if (banners?.top) container.addMediaGalleryComponents(banner(banners.top));
+  container.addSectionComponents(section)
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  if (banners?.bottom) container.addMediaGalleryComponents(banner(banners.bottom));
+  return container;
 }
 
-function buildTrainingCancellationContainer({ trainerId, trainingId }) {
-  return new ContainerBuilder()
-    .addMediaGalleryComponents(banner(TRAINING_TOP_BANNER_URL))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+function buildTrainingCancellationContainer({ trainerId, trainingId }, banners) {
+  const container = new ContainerBuilder();
+  if (banners?.top) container.addMediaGalleryComponents(banner(banners.top));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `## Staff Training Cancelled\n` +
       `Unfortunately, <@${trainerId}> had to cancel this training. Another session will be announced soon. Please wait for the next training notice.\n\n` +
       `**Training ID:** \`${trainingId}\``
     ))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  if (banners?.bottom) container.addMediaGalleryComponents(banner(banners.bottom));
+  return container;
 }
 
 // End-of-training trainer checklist. The trainer must work through
@@ -164,7 +181,7 @@ function takePendingChecklist(key) {
   return checklistFromNotMet(pending.notMet);
 }
 
-function buildTrainingResultContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist }) {
+function buildTrainingResultContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist }, banners) {
   const passed = result === 'pass';
   const status = passed ? 'Passed' : 'Failed';
   const lines = [
@@ -188,14 +205,15 @@ function buildTrainingResultContainer({ traineeId, trainerId, result, scores, no
   }
   lines.push('', `**Training ID:** \`${trainingId}\``);
 
-  return new ContainerBuilder()
-    .addMediaGalleryComponents(banner(TRAINING_TOP_BANNER_URL))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
+  const container = new ContainerBuilder();
+  if (banners?.top) container.addMediaGalleryComponents(banner(banners.top));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  if (banners?.bottom) container.addMediaGalleryComponents(banner(banners.bottom));
+  return container;
 }
 
-function buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist }) {
+function buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist }, banners) {
   const passed = result === 'pass';
   const status = passed ? 'Passed' : 'Failed';
   const lines = [
@@ -212,11 +230,12 @@ function buildTrainingResultTrainerContainer({ traineeId, trainerId, result, sco
     '',
     `**Training ID:** \`${trainingId}\``
   ];
-  return new ContainerBuilder()
-    .addMediaGalleryComponents(banner(TRAINING_TOP_BANNER_URL))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
-    .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
+  const container = new ContainerBuilder();
+  if (banners?.top) container.addMediaGalleryComponents(banner(banners.top));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  if (banners?.bottom) container.addMediaGalleryComponents(banner(banners.bottom));
+  return container;
 }
 
 async function refreshAnnouncement(guild, training) {
@@ -225,8 +244,9 @@ async function refreshAnnouncement(guild, training) {
     ? await channel.messages.fetch(training.messageId).catch(() => null)
     : null;
   if (!message) return false;
+  const banners = await resolveTrainingBanners(guild).catch(() => null);
   await message.edit({
-    components: [buildTrainingAnnouncementContainer(training)],
+    components: [buildTrainingAnnouncementContainer(training, banners)],
     flags: MessageFlags.IsComponentsV2,
     allowedMentions: { parse: [] }
   });
@@ -259,6 +279,7 @@ module.exports = {
   HANDBOOK_CHANNEL_ID,
   QUICK_JOIN_URL,
   ATTEND_BUTTON_PREFIX,
+  resolveTrainingBanners,
   buildTrainingAnnouncementContainer,
   buildTrainingRequestContainer,
   buildTrainingCancellationContainer,
