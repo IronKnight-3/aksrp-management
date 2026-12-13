@@ -150,6 +150,29 @@ function buildTrainingResultContainer({ traineeId, trainerId, result, scores, no
     .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
 }
 
+function buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId }) {
+  const passed = result === 'pass';
+  const status = passed ? 'Passed' : 'Failed';
+  const lines = [
+    `## Training Result Recorded\n-# CC: <@${traineeId}> | <@${trainerId}>`,
+    `A training result has been recorded for <@${traineeId}>:\n`,
+    '**Information**',
+    `> Status: ${status}`,
+    `> Driving: ${scores.driving}/10`,
+    `> SPaG: ${scores.spag}/10`,
+    `> Modcall handling: ${scores.modcallHandling}/10`,
+    `> Professionalism: ${scores.professionalism}/10`,
+    `> Trainer notes: ${notes || 'No additional notes provided.'}`,
+    '',
+    `**Training ID:** \`${trainingId}\``
+  ];
+  return new ContainerBuilder()
+    .addMediaGalleryComponents(banner(TRAINING_TOP_BANNER_URL))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true))
+    .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
+}
+
 async function refreshAnnouncement(guild, training) {
   const channel = await guild.channels.fetch(training.channelId).catch(() => null);
   const message = channel && training.messageId
@@ -194,6 +217,7 @@ module.exports = {
   buildTrainingRequestContainer,
   buildTrainingCancellationContainer,
   buildTrainingResultContainer,
+  buildTrainingResultTrainerContainer,
   refreshAnnouncement,
   getWeeklyTrainingCount
 };

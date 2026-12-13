@@ -145,11 +145,20 @@ module.exports = [
           return false;
         });
 
+        const trainerDmSent = await interaction.user.send({
+          components: [training.buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId })],
+          flags: MessageFlags.IsComponentsV2,
+          allowedMentions: { parse: [] }
+        }).then(() => true).catch(error => {
+          console.error(`[Training] Could not DM results to trainer ${trainerId}:`, error.message);
+          return false;
+        });
+
         const details = result === 'pass'
           ? 'Trainee role removed; Staff Team, Moderation Team, and Junior Moderator roles assigned.'
           : 'No roles were changed because the result was a fail.';
         return interaction.editReply({
-          content: `Result saved for <@${traineeId}>. ${details} ${publicMessage ? `Posted in <#${resultChannel.id}>.` : 'The result channel post failed.'} ${dmSent ? 'Results were sent by DM.' : 'The trainee DM could not be delivered.'}`,
+          content: `Result saved for <@${traineeId}>. ${details} ${publicMessage ? `Posted in <#${resultChannel.id}>.` : 'The result channel post failed.'} ${dmSent ? 'Results were sent by DM.' : 'The trainee DM could not be delivered.'} ${trainerDmSent ? 'A copy was also DMd to you.' : 'Your DM copy could not be delivered.'}`,
           allowedMentions: { parse: [] }
         });
       } catch (error) {
