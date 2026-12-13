@@ -207,12 +207,18 @@ function resolveBotCommit() {
 }
 
 // Dashboard version label: the sequential build counter is the source
-// of truth ("1.1", "1.2", ... one increment per boot, stored in Mongo),
-// with the git commit appended as a short suffix when the host can
-// resolve one. Guaranteed non-"unknown" after the first boot.
+// of truth (one increment per boot, stored in Mongo), with the git
+// commit appended as a short suffix when the host can resolve one.
+// Minor rolls 0-9 then bumps the major: 1.0 ... 1.9, 2.0 ... 2.9,
+// 3.0 ... (seq 10 -> 2.0, seq 20 -> 3.0). Guaranteed non-"unknown"
+// after the first boot. This is the ONLY place the label is built —
+// boot log, heartbeat/dashboard, /debug and /about all read it.
 function buildVersionLabel(seq, commit) {
   const short = commit && commit !== 'unknown' ? String(commit).slice(0, 7) : null;
-  if (typeof seq === 'number' && seq > 0) return short ? `1.${seq} (${short})` : `1.${seq}`;
+  if (typeof seq === 'number' && seq > 0) {
+    const label = `${1 + Math.floor(seq / 10)}.${seq % 10}`;
+    return short ? `${label} (${short})` : label;
+  }
   return short || 'unknown';
 }
 

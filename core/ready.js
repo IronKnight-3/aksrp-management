@@ -44,7 +44,9 @@ client.once('clientReady', async () => {
         const downtimeMs = prev?.botHeartbeatAt ? startedAt.getTime() - new Date(prev.botHeartbeatAt).getTime() : Infinity;
         const firstTracked = !prev?.botVersion || prev.botVersion === 'unknown';
         const commitChanged = commit !== 'unknown' && prevDeploy?.commit && prevDeploy.commit !== 'unknown' && prevDeploy.commit !== commit;
-        if (firstTracked || commitChanged || downtimeMs > 120000) {
+        const prevLabelEarly = prev?.botVersion && prev.botVersion !== 'unknown' ? prev.botVersion : null;
+        const labelChanged = !!prevLabelEarly && prevLabelEarly !== versionLabel;
+        if (firstTracked || commitChanged || downtimeMs > 120000 || (labelChanged && downtimeMs > 45000)) {
           setTimeout(async () => {
             try {
               const guild = await client.guilds.fetch(hbGuildId).catch(() => null);
@@ -59,9 +61,18 @@ client.once('clientReady', async () => {
                 ];
                 if (commit !== 'unknown') lines.push(`Commit \`${String(commit).slice(0, 7)}\` — previous deploy \`${prevDeploy?.commit && prevDeploy.commit !== 'unknown' ? String(prevDeploy.commit).slice(0, 7) : 'unknown'}\`.`);
                 if (missing?.length) lines.push(`**Banner warning:** ${missing.length} seed banner(s) not found in the banner channel (${missing.join(', ')}) — galleries using them may disappear.`);
-                await owner.send({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+                const payload = { components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))], flags: MessageFlags.IsComponentsV2 };
+                let sent = false;
+                for (let attempt = 1; attempt <= 2 && !sent; attempt++) {
+                  try { await owner.send(payload); sent = true; }
+                  catch (e) {
+                    console.warn(`[ready] Bot updated DM attempt ${attempt} failed: ${e.message}`);
+                    if (attempt < 2) await new Promise((r) => setTimeout(r, 10000));
+                  }
+                }
+                console.log(sent ? '[ready] Bot updated DM sent to the server owner.' : '[ready] Bot updated DM could not be delivered after 2 attempts.');
               }
-            } catch {}
+            } catch (e) { console.warn('[ready] Bot updated DM failed:', e.message); }
           }, 15000).unref?.();
         }
       } catch {}

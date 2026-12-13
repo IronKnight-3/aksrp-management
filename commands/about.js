@@ -1,7 +1,17 @@
 const { SlashCommandBuilder, MessageFlags, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
+const BotControl = require('../models/BotControl');
+const { buildVersionLabel, resolveBotCommit } = require('../utils/botControl');
 
-const BOT_VERSION = '2.0';
 const DEVELOPER_ID = '1173697225914859642';
+
+// Live build version — stamped into BotControl on every boot by
+// core/ready.js via buildVersionLabel (single source of truth, rolls
+// 1.9 -> 2.0). Never hardcode a version here again.
+async function liveBotVersion(guildId) {
+  const bc = guildId ? await BotControl.findOne({ guildId }).select('botVersion botBuildSeq').lean().catch(() => null) : null;
+  if (bc?.botVersion && bc.botVersion !== 'unknown') return bc.botVersion;
+  return buildVersionLabel(bc?.botBuildSeq || 0, resolveBotCommit());
+}
 
 function formatUptime(ms) {
   const totalSeconds = Math.floor(ms / 1000);
@@ -29,6 +39,7 @@ module.exports = {
     const wsPing = Math.round(client.ws.ping);
     const guildCount = client.guilds.cache.size;
     const nowUnix = Math.floor(Date.now() / 1000);
+    const botVersion = await liveBotVersion(interaction.guildId);
 
     const container = new ContainerBuilder()
       .addTextDisplayComponents(
@@ -40,7 +51,7 @@ module.exports = {
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
-          `> **Version:** \`${BOT_VERSION}\`\n` +
+          `> **Version:** \`${botVersion}\`\n` +
           `> **Developer:** <@${DEVELOPER_ID}>\n` +
           `> **Uptime:** \`${uptimeStr}\`\n` +
           `> **Latency:** \`${wsPing}ms\`\n` +
