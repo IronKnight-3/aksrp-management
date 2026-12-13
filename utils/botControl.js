@@ -190,7 +190,7 @@ function resolveBotCommit() {
   // 1. git CLI (quoted safe.directory so sh can't glob-expand the *).
   for (const cmd of ["git -c safe.directory='*' rev-parse --short=7 HEAD", 'git rev-parse --short=7 HEAD']) {
     try {
-      const out = require('child_process').execSync(cmd, { cwd: root, encoding: 'utf8', timeout: 5000 }).trim();
+      const out = require('child_process').execSync(cmd, { cwd: root, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
       if (out) return out;
     } catch (e) {
       errors.push(`${cmd.slice(0, 30)}: ${String(e.message || e).split('\n')[0].slice(0, 140)}`);
@@ -201,7 +201,7 @@ function resolveBotCommit() {
   if (manual) return manual;
   if (!commitWarned) {
     commitWarned = true;
-    console.warn(`[BotControl] Could not resolve git commit (version stamps as "unknown"). Looked for .bot-commit, git CLI and .git walking up from ${root}. Errors: ${errors.join(' | ') || 'none'}. If the host has no git binary and strips .git, add "git rev-parse --short=7 HEAD > .bot-commit" to the panel deploy steps. `);
+    console.warn(`[BotControl] Git commit unavailable on this host — only the optional hash suffix is missing; the sequential build version (1.x) still stamps correctly. Tried .bot-commit, git CLI and .git walking up from ${root}. Errors: ${errors.join(' | ') || 'none'}.`);
   }
   return 'unknown';
 }

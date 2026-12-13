@@ -25,6 +25,7 @@ client.once('clientReady', async () => {
         const seq = counterDoc?.botBuildSeq || 0;
         const commit = resolveBotCommit();
         const versionLabel = buildVersionLabel(seq, commit);
+        console.log(`[BotControl] Bot version ${versionLabel} (build ${seq}) — started ${startedAt.toISOString()}.`);
         let prevDeploy = null;
         await touchBotHeartbeat(hbGuildId, { botVersion: versionLabel, botStartedAt: startedAt, botBuildSeq: seq });
         try {

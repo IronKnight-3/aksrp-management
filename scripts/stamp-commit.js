@@ -9,7 +9,7 @@ const cp = require('child_process');
 
 for (const cmd of ["git -c safe.directory='*' rev-parse --short=7 HEAD", 'git rev-parse --short=7 HEAD']) {
   try {
-    const out = cp.execSync(cmd, { encoding: 'utf8', timeout: 5000 }).trim();
+    const out = cp.execSync(cmd, { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (out) {
       fs.writeFileSync('.bot-commit', out + '\n');
       process.exit(0);
