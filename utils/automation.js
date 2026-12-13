@@ -9,6 +9,15 @@ const Verification = require('../models/Verification');
 const Shift = require('../models/Shift');
 const WatchdogAlert = require('../models/WatchdogAlert');
 const CourtCase = require('../models/CourtCase');
+const Appeal = require('../models/Appeal');
+const ApplicationSubmission = require('../models/ApplicationSubmission');
+const StaffInfraction = require('../models/StaffInfraction');
+const ModCase = require('../models/ModCase');
+const Promotion = require('../models/Promotion');
+const StaffTraining = require('../models/StaffTraining');
+const ChangelogEntry = require('../models/ChangelogEntry');
+const MarketplaceAd = require('../models/MarketplaceAd');
+const Giveaway = require('../models/Giveaway');
 
 // Automation engine (Administration → Automations). Every minute the
 // timers loop calls evaluateAutomations(): each enabled rule's trigger
@@ -151,6 +160,209 @@ const COLLECTORS = {
       },
     }));
   },
+  'ticket.claimed': async (guildId) => {
+    const rows = await Ticket.find({ guildId, claimedBy: { $nin: [null, ''] }, claimedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ claimedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((t) => ({
+      dedupeKey: `ticket-claimed:${t._id}:${new Date(t.claimedAt).getTime()}`,
+      ctx: {
+        actorId: t.claimedBy, ticketId: String(t._id), ticketNumber: t.ticketNumber, ticketType: t.typeKey,
+        channelId: t.channelId, channelMention: t.channelId ? `<#${t.channelId}>` : '', channelName: t.channelName || '',
+        openerId: t.openerId, openerUsername: t.openerUsername || t.openerId, claimedAt: iso(t.claimedAt),
+      },
+    }));
+  },
+  'ticket.closed': async (guildId) => {
+    const rows = await Ticket.find({ guildId, closedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ closedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((t) => ({
+      dedupeKey: `ticket-closed:${t._id}:${new Date(t.closedAt).getTime()}`,
+      ctx: {
+        actorId: /^\d+$/.test(String(t.closedBy || '')) ? t.closedBy : '', ticketId: String(t._id), ticketNumber: t.ticketNumber,
+        ticketType: t.typeKey, channelId: t.channelId, channelMention: t.channelId ? `<#${t.channelId}>` : '',
+        channelName: t.channelName || '', openerId: t.openerId, openerUsername: t.openerUsername || t.openerId,
+        closedAt: iso(t.closedAt), closeReason: t.closeReason || '', closedBy: t.closedBy || '',
+      },
+    }));
+  },
+  'appeal.submitted': async (guildId) => {
+    const rows = await Appeal.find({ guildId, createdAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ createdAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((a) => ({
+      dedupeKey: `appeal:${a._id}`,
+      ctx: {
+        actorId: a.discordId || '', appealId: String(a._id), appealType: a.type || '', caseNumber: a.caseNumber || '',
+        robloxUsername: a.robloxUsername || '', reportedUser: a.reportedUser || '', createdAt: iso(a.createdAt),
+      },
+    }));
+  },
+  'appeal.decided': async (guildId) => {
+    const rows = await Appeal.find({ guildId, reviewedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ reviewedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((a) => ({
+      dedupeKey: `appeal-decided:${a._id}:${new Date(a.reviewedAt).getTime()}`,
+      ctx: {
+        actorId: a.discordId || '', appealId: String(a._id), appealType: a.type || '', caseNumber: a.caseNumber || '',
+        appealStatus: a.status || '', reviewNote: a.reviewNote || '', reviewedBy: a.reviewedBy || '', reviewerId: a.reviewedBy || '',
+        reviewedAt: iso(a.reviewedAt),
+      },
+    }));
+  },
+  'application.submitted': async (guildId) => {
+    const rows = await ApplicationSubmission.find({ guildId, status: { $in: ['submitted', 'processing', 'reviewed', 'ai_rejected'] }, submittedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ submittedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((s) => ({
+      dedupeKey: `application:${s._id}`,
+      ctx: { actorId: s.applicantId, applicationId: String(s._id), applicationType: s.type || '', decision: s.decision || '', submittedAt: iso(s.submittedAt) },
+    }));
+  },
+  'application.decided': async (guildId) => {
+    const rows = await ApplicationSubmission.find({ guildId, decision: { $nin: [null, ''] }, reviewedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ reviewedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((s) => ({
+      dedupeKey: `application-decided:${s._id}:${new Date(s.reviewedAt).getTime()}`,
+      ctx: {
+        actorId: s.applicantId, applicationId: String(s._id), applicationType: s.type || '', decision: s.decision || '',
+        reviewReason: s.reviewReason || '', reviewerId: s.reviewerId || '', reviewedAt: iso(s.reviewedAt),
+      },
+    }));
+  },
+  'report.decided': async (guildId) => {
+    const rows = await PlayerReport.find({ guildId, status: { $nin: ['pending', null] } }).sort({ _id: -1 }).limit(50).lean().catch(() => []);
+    const from = Date.now() - WINDOW_MS;
+    return (rows || [])
+      .filter((r) => new Date(r.reviewedAt || r.updatedAt || 0).getTime() >= from)
+      .map((r) => ({
+        dedupeKey: `report-decided:${r._id}:${new Date(r.reviewedAt || r.updatedAt).getTime()}`,
+        ctx: {
+          actorId: r.submitterId, reportId: String(r._id), reporterId: r.submitterId,
+          player: r.reportedRobloxName || '', robloxId: r.reportedRobloxId || '', reason: r.reason || '', evidence: r.evidence || '',
+          status: r.status || '', reviewedById: r.reviewedById || r.reviewedBy || '', reviewedAt: iso(r.reviewedAt || r.updatedAt),
+        },
+      }));
+  },
+  'infraction.issued': async (guildId) => {
+    const rows = await StaffInfraction.find({ guildId, timestamp: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ timestamp: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((f) => ({
+      dedupeKey: `infraction:${f.caseNumber}`,
+      ctx: {
+        actorId: f.userId, caseNumber: f.caseNumber, infractionType: f.type || '', reason: f.reason || '',
+        issuedById: f.issuedById || '', status: f.status || '', timestamp: iso(f.timestamp),
+      },
+    }));
+  },
+  'modcase.created': async () => {
+    const rows = await ModCase.find({ timestamp: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ timestamp: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((m) => ({
+      dedupeKey: `modcase:${m.caseId}`,
+      ctx: {
+        actorId: m.userId, caseId: m.caseId || '', action: m.action || '', reason: m.reason || '',
+        moderatorId: m.moderatorId || '', timestamp: iso(m.timestamp),
+      },
+    }));
+  },
+  'promotion.recorded': async (guildId) => {
+    const rows = await Promotion.find({ guildId, timestamp: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ timestamp: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((p) => ({
+      dedupeKey: `promotion:${p._id}`,
+      ctx: {
+        actorId: p.discordId, promotionId: String(p._id), oldRankName: p.oldRankName || '', newRankName: p.newRankName || '',
+        promotedById: p.promotedById || '', reason: p.reason || '', timestamp: iso(p.timestamp),
+      },
+    }));
+  },
+  'loa.overdue': async (guildId) => {
+    const now = new Date();
+    const rows = await LeaveOfAbsence.find({ guildId, status: 'approved', endsAt: { $lt: now, $gte: new Date(now.getTime() - 7 * 86400000) } }).sort({ endsAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((l) => ({
+      dedupeKey: `loa-overdue:${l._id}:${new Date(l.endsAt).getTime()}`,
+      ctx: {
+        actorId: l.discordId, loaId: String(l._id), endsAt: iso(l.endsAt), days: l.days, reason: l.reason || '',
+        overdueDays: Number(((now.getTime() - new Date(l.endsAt).getTime()) / 86400000).toFixed(1)),
+      },
+    }));
+  },
+  'shift.ended': async (guildId) => {
+    const rows = await Shift.find({ guildId, status: 'ended', endedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ endedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((s) => ({
+      dedupeKey: `shift-ended:${s._id}`,
+      ctx: {
+        actorId: s.discordId, shiftId: String(s._id), startedAt: iso(s.startedAt), endedAt: iso(s.endedAt),
+        hours: Number(((Number(s.durationMs) || 0) / 3600000).toFixed(2)), durationMs: Number(s.durationMs) || 0, source: s.source || '',
+      },
+    }));
+  },
+  'training.announced': async (guildId) => {
+    const rows = await StaffTraining.find({ guildId, status: 'announced', createdAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ createdAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || [])
+      .filter((t) => t.visibleToTrainees !== false)
+      .map((t) => ({
+        dedupeKey: `training-announced:${t._id}`,
+        ctx: {
+          actorId: t.trainerId, trainingId: t.trainingId || String(t._id), trainerId: t.trainerId,
+          startAt: iso(t.startAt), capacity: t.capacity, traineeCount: Array.isArray(t.attendees) ? t.attendees.length : 0,
+          channelId: t.channelId || '',
+        },
+      }));
+  },
+  'training.completed': async (guildId) => {
+    const rows = await StaffTraining.find({ guildId, status: 'completed', completedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ completedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((t) => {
+      const attendees = Array.isArray(t.attendees) ? t.attendees : [];
+      return {
+        dedupeKey: `training-completed:${t._id}:${new Date(t.completedAt).getTime()}`,
+        ctx: {
+          actorId: t.trainerId, trainingId: t.trainingId || String(t._id), trainerId: t.trainerId,
+          completedAt: iso(t.completedAt), capacity: t.capacity, traineeCount: attendees.length,
+          passedCount: attendees.filter((a) => a.result === 'pass').length,
+          failedCount: attendees.filter((a) => a.result === 'fail').length,
+        },
+      };
+    });
+  },
+  'training.result': async (guildId) => {
+    const to = new Date();
+    const from = new Date(Date.now() - WINDOW_MS);
+    const rows = await StaffTraining.find({ guildId, 'attendees.resultSubmittedAt': { $gte: from, $lte: to } }).sort({ updatedAt: 1 }).limit(20).lean().catch(() => []);
+    const out = [];
+    for (const t of rows || []) {
+      for (const a of t.attendees || []) {
+        const at = a?.resultSubmittedAt ? new Date(a.resultSubmittedAt).getTime() : 0;
+        if (!at || at < from.getTime() || at > to.getTime()) continue;
+        out.push({
+          dedupeKey: `training-result:${t._id}:${a.traineeId}:${at}`,
+          ctx: {
+            actorId: a.traineeId, trainingId: t.trainingId || String(t._id), trainerId: t.trainerId,
+            result: a.result || '', trainerNotes: a.trainerNotes || '', resultSubmittedAt: iso(a.resultSubmittedAt),
+          },
+        });
+      }
+    }
+    return out;
+  },
+  'giveaway.endingSoon': async (guildId, params) => {
+    const hours = Math.max(1, Number(params?.hours) || 1);
+    const now = new Date();
+    const rows = await Giveaway.find({ guildId, ended: false, endTime: { $gte: now, $lte: new Date(now.getTime() + hours * 3600000) } }).sort({ endTime: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((g) => ({
+      dedupeKey: `giveaway-ending:${g.messageId}`,
+      ctx: {
+        actorId: g.hostId || '', giveawayId: g.messageId, prize: g.prize || '',
+        entries: Array.isArray(g.entries) ? g.entries.length : 0, endsAt: iso(g.endTime), channelId: g.channelId || '',
+      },
+    }));
+  },
+  'marketplace.pending': async (guildId) => {
+    const rows = await MarketplaceAd.find({ guildId, status: 'pending_review', queuedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ queuedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((a) => ({
+      dedupeKey: `marketplace-pending:${a._id}`,
+      ctx: {
+        actorId: a.userId, adId: String(a._id), robloxId: a.robloxId || '', gamepassId: a.gamepassId || '',
+        prize: a.giveawayPrize || '', queuedAt: iso(a.queuedAt),
+      },
+    }));
+  },
+  'changelog.published': async () => {
+    const rows = await ChangelogEntry.find({ published: true, publishedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ publishedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((c) => ({
+      dedupeKey: `changelog-published:${c._id}:${new Date(c.publishedAt).getTime()}`,
+      ctx: { actorId: c.createdBy || '', changelogId: String(c._id), title: c.title || '', tag: c.tag || '', publishedAt: iso(c.publishedAt) },
+    }));
+  },
   'court.verdict': async (guildId) => {
     const rows = await CourtCase.find({ guildId, decidedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ decidedAt: 1 }).limit(20).lean().catch(() => []);
     return (rows || []).map((c) => ({
@@ -215,7 +427,11 @@ async function evaluateAutomations(guildId) {
         if (fired >= MAX_FIRES_PER_RULE_PER_TICK) break;
         const exists = await AutomationRun.findOne({ ruleId: String(rule._id), dedupeKey: cand.dedupeKey }).select('_id').lean().catch(() => null);
         if (exists) continue;
-        const ctx = { ...cand.ctx, ruleName: rule.name };
+        const ctx = {
+          ...cand.ctx,
+          ruleName: rule.name,
+          mentionable: cand.ctx.actorId ? `<@${cand.ctx.actorId}>` : '',
+        };
         await executeActions(rule, ctx);
         await AutomationRun.create({ guildId, ruleId: String(rule._id), dedupeKey: cand.dedupeKey }).catch(() => null);
         await AutomationRule.updateOne({ _id: rule._id }, { $set: { lastFiredAt: new Date(), updatedAt: new Date() }, $inc: { fireCount: 1 } }).catch(() => null);
