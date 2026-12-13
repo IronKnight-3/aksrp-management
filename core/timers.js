@@ -67,6 +67,44 @@ try {
   setTimeout(runTeleportWatch, 45000);
   setInterval(runTeleportWatch, 60000);
 } catch {}
+// Dashboard API health watch: if the API stops answering for 3 checks in
+// a row, post once to the watchdog channel, and again on recovery. The
+// API watches this bot's heartbeat the same way, so either side going
+// down gets noticed without an external monitoring service.
+try {
+  const apiBase = (process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'https://asrp-dashboard-api.onrender.com').replace(/\/+$/, '');
+  let apiFailStreak = 0;
+  let apiDownAlerted = false;
+  const postApiHealthAlert = async (text) => {
+    try {
+      const guild = client.guilds.cache.first();
+      if (!guild) return;
+      const { resolveWatchdogChannel } = require('../utils/watchdog');
+      const res2 = await resolveWatchdogChannel(client, guild).catch(() => null);
+      const target = res2?.channel;
+      if (target) await target.send({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(text))], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(() => null);
+    } catch {}
+  };
+  const runApiHealth = async () => {
+    let ok = false;
+    try {
+      const r = await fetch(`${apiBase}/api/status`, { signal: AbortSignal.timeout(15000) });
+      ok = r.ok;
+    } catch {}
+    if (ok) {
+      if (apiDownAlerted) { apiDownAlerted = false; await postApiHealthAlert('Dashboard API is responding again.'); }
+      apiFailStreak = 0;
+      return;
+    }
+    apiFailStreak++;
+    if (apiFailStreak >= 3 && !apiDownAlerted) {
+      apiDownAlerted = true;
+      await postApiHealthAlert(`<:hazard:1516053028258451456> **Dashboard API unreachable**\n${apiBase}/api/status failed ${apiFailStreak} checks in a row. Dashboard logins, CAD and web actions will fail until the API is back (check Render).`);
+    }
+  };
+  setTimeout(runApiHealth, 90000);
+  setInterval(runApiHealth, 120000);
+} catch {}
 // Recertification reminders: daily sweep DMing members whose training
 // recert (last pass + configured days) is due within 14 days/overdue.
 try {

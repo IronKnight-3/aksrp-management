@@ -1233,6 +1233,12 @@ async function processGuild(client, guild) {
     console.log(`[Watchdog] ${guild.name}: alert posted to #${channel.name} (message ${msg.id}).`);
   }
   if (msg) await pingOnDutyRole(channel, guild);
+  // Escalation follow-up: third alert for the same player inside 7 days
+  // gets its own message so repeat offenders stand out from one-offs.
+  if (msg && repeatWindowCount >= 2) {
+    const esc = `**Repeat-offender escalation:** ${targetName} just triggered alert #${repeatWindowCount + 1} in 7 days (${suggestedPunishment} suggested). Staff review needed - check the alert above.`;
+    await channel.send({ content: onDutyRoleId ? `${esc}\n<@&${onDutyRoleId}>` : esc, allowedMentions: onDutyRoleId ? { parse: ['roles'] } : { parse: [] } }).catch(() => null);
+  }
 }
 
 let tickRunning = false;
