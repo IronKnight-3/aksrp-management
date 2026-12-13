@@ -4,6 +4,10 @@ const {
 } = require('discord.js');
 const { lookupRobloxUser, createVerificationSession, getVerificationSessionStatus } = require('../utils/dock');
 const Verification = require('../models/Verification');
+const StaffBlacklist = require('../models/StaffBlacklist');
+const TicketBlacklist = require('../models/TicketBlacklist');
+const ModCase = require('../models/ModCase');
+const { getGuildConfig } = require('../utils/guildConfig');
 
 const UNVERIFIED_ROLE_ID = '1459609014806511775';
 const VERIFIED_ROLE_ID = '1459609014852784439';
@@ -284,7 +288,18 @@ async function handleVerifyConfirm(interaction) {
     });
   }
 
-  await finalizeVerification(interaction, robloxId);
+  const finalized = await finalizeVerification(interaction, robloxId);
+
+  if (finalized?.held) {
+    return interaction.editReply({
+      components: [buildStatusContainer({
+        title: '<:hazard:1516053028258451456> Verification Held',
+        body: `Your verification is on hold for a quick staff review because this Roblox account is also linked to another Discord account we have on record. We've DM'd you — no action needed.`,
+        accentColor: 0xFEE75C
+      })],
+      flags: MessageFlags.IsComponentsV2
+    });
+  }
 
   return interaction.editReply({
     components: [buildStatusContainer({
@@ -297,12 +312,65 @@ async function handleVerifyConfirm(interaction) {
 }
 
 /**
+ * Alt-detection hold check (settings.verifyHoldAlt, toggled from the
+ * dashboard's Verified Members tab): if this Roblox account is already
+ * linked to a blacklisted/banned Discord account, the verification is
+ * held for staff review instead of granting the Verified role.
+ */
+async function altHoldCheck(guildId, discordId, robloxId) {
+  const cfg = await getGuildConfig(guildId).catch(() => null);
+  if (!cfg?.settings?.verifyHoldAlt) return { held: false };
+  const siblings = await Verification.find({ robloxId: String(robloxId), discordId: { $ne: discordId } }).select('discordId').lean().catch(() => []);
+  if (!siblings?.length) return { held: false };
+  const ids = siblings.map((s) => String(s.discordId));
+  const [sb, tb, mc] = await Promise.all([
+    StaffBlacklist.find({ guildId, discordId: { $in: ids }, active: true }).select('discordId').lean().catch(() => []),
+    TicketBlacklist.find({ guildId, discordId: { $in: ids } }).select('discordId').lean().catch(() => []),
+    ModCase.find({ guildId, userId: { $in: ids }, action: 'ban' }).select('userId').lean().catch(() => []),
+  ]);
+  const bannedIds = [...new Set([...(sb || []).map((x) => String(x.discordId)), ...(tb || []).map((x) => String(x.discordId)), ...(mc || []).map((x) => String(x.userId))])];
+  if (!bannedIds.length) return { held: false };
+  return { held: true, siblings: ids, bannedIds };
+}
+
+/**
  * Actually swaps roles, sets the nickname, logs to DB + channel.
  * Only ever called after the user has pressed Confirm.
  */
 async function finalizeVerification(interaction, robloxId) {
   const guild = interaction.guild;
   const member = interaction.member;
+
+  const hold = await altHoldCheck(guild.id, interaction.user.id, robloxId).catch(() => null);
+  if (hold?.held) {
+    await Verification.findOneAndUpdate(
+      { discordId: interaction.user.id },
+      { discordId: interaction.user.id, robloxId, verifiedAt: new Date() },
+      { upsert: true }
+    ).catch(() => null);
+    const heldUsername = await fetchRobloxUsername(robloxId);
+    const logChannel = await guild.channels.fetch(VERIFICATION_LOG_CHANNEL_ID).catch(() => null);
+    if (logChannel) {
+      const holdContainer = new ContainerBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            `### <:hazard:1516053028258451456> Verification HELD — possible alt\n` +
+            `> **Discord User:** ${interaction.user.toString()} (\`${interaction.user.id}\`)\n` +
+            `> **Roblox ID:** \`${robloxId}\`${heldUsername ? ` (\`${heldUsername}\`)` : ''}\n` +
+            `> **Linked banned account(s):** ${hold.bannedIds.map((x) => `<@${x}>`).join(', ')}\n` +
+            `> **Also linked to this Roblox:** ${hold.siblings.map((x) => `<@${x}>`).join(', ') || '—'}\n` +
+            `> The Verified role was **not** granted. Check the dossier / Verified Members tab, then re-run verification manually if cleared.`
+          )
+        );
+      await logChannel.send({ components: [holdContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+    }
+    await interaction.user.send({
+      components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        `Your verification is on hold for a quick staff review because this Roblox account is also linked to another Discord account on our records. A staff member will follow up — no action needed.`))],
+      flags: MessageFlags.IsComponentsV2,
+    }).catch(() => null);
+    return { held: true, siblings: hold.siblings, bannedIds: hold.bannedIds };
+  }
 
   const roleResults = [];
   if (member.roles.cache.has(UNVERIFIED_ROLE_ID)) {

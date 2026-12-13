@@ -38,7 +38,8 @@ const guildConfigSchema = new mongoose.Schema({
     serverInviteLink:  { type: String, default: null }, // shown in unban DMs
     erlcApiKey:        { type: String, default: null }, // this guild's ER:LC private-server API key (each server has its own)
     dockApiKey:        { type: String, default: null }, // this guild's Dock verification API key
-    dockPid:           { type: String, default: null }  // this guild's Dock PID
+    dockPid:           { type: String, default: null }, // this guild's Dock PID
+    verifyHoldAlt:     { type: Boolean, default: false } // alt detection: hold verification when the Roblox account links to a blacklisted/banned Discord
   },
   // Per-guild overrides for editable message/embed text (see
   // utils/templates.js for the field definitions per template key, e.g.
