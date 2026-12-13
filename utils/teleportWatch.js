@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const WatchdogAlert = require('../models/WatchdogAlert');
+const Verification = require('../models/Verification');
 const erlc = require('./erlc');
 const watchdog = require('./watchdog');
 
@@ -13,6 +14,7 @@ const watchdog = require('./watchdog');
 //   TELEPORT_PREV_MAX  (default 250 units — previous-interval movement ceiling)
 // Alerts dedupe 1h per player and escalate Warn → Kick → Ban over 7 days
 // like other watchdog alerts. Nothing is punished automatically.
+// Staff-role holders (incl. trainers) are IMMUNE — they :tp to users.
 const MapSample = mongoose.models.MapSample
   || mongoose.model('MapSample', new mongoose.Schema({}, { strict: false }));
 
@@ -29,6 +31,38 @@ async function resolveUsernameId(username) {
   if (id) _idCache.set(username, { id, at: Date.now() });
   if (_idCache.size > 500) _idCache.clear();
   return id;
+}
+
+// Staff legitimately :tp to users in-game, so anyone holding a staff
+// role (ER:LC staff/senior tiers, moderation/high-mod tiers, or the
+// trainer role) — or linked via Verification to such a Discord
+// account — is immune from teleport flags.
+async function immuneStaffRoleIds(guild) {
+  const ids = new Set();
+  try {
+    const { getGuildConfig } = require('./guildConfig');
+    const cfg = await getGuildConfig(guild.id).catch(() => null);
+    for (const arr of [cfg?.roles?.erlcStaffRoles, cfg?.roles?.erlcSeniorStaffRoles, cfg?.roles?.moderationRoles, cfg?.roles?.highModRoles]) {
+      for (const id of arr || []) ids.add(String(id));
+    }
+  } catch { /* fall through to trainer constant */ }
+  try {
+    const trainerId = require('./training').STAFF_TRAINER_ROLE_ID;
+    if (trainerId) ids.add(String(trainerId));
+  } catch { /* ignore */ }
+  return ids;
+}
+async function isImmuneStaff(guild, robloxId, immuneRoles) {
+  if (!immuneRoles.size) return false;
+  const vers = await Verification.find({ robloxId: String(robloxId) }).select('discordId').lean().catch(() => []);
+  for (const v of vers || []) {
+    const discordId = String(v.discordId || '');
+    if (!discordId) continue;
+    if (discordId === guild.ownerId) return true;
+    const member = guild.members.cache.get(discordId) || await guild.members.fetch(discordId).catch(() => null);
+    if (member?.roles?.cache?.some((r) => immuneRoles.has(r.id))) return true;
+  }
+  return false;
 }
 
 function pointMap(sample) {
@@ -87,11 +121,13 @@ async function checkGuild(client, guild) {
   if (!candidates.length) return;
   candidates.sort((a, b) => b.jump - a.jump);
 
+  const immuneRoles = await immuneStaffRoleIds(guild).catch(() => new Set());
   let posted = 0;
   for (const c of candidates) {
     if (posted >= 5) break;
     const targetId = await resolveUsernameId(c.name);
     if (!targetId) continue;
+    if (await isImmuneStaff(guild, targetId, immuneRoles)) continue; // staff :tp to users legitimately
     const dup = await WatchdogAlert.findOne({
       guildId: guild.id, targetRobloxId: targetId, alertType: 'Suspected Teleport', status: 'pending',
       createdAt: { $gte: new Date(Date.now() - DEDUPE_MS) },
