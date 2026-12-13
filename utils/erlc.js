@@ -57,7 +57,8 @@ async function sendCommand(guildId, command) {
       'Content-Type': 'application/json',
       'Accept': '*/*'
     },
-    body: JSON.stringify({ command })
+    body: JSON.stringify({ command }),
+    signal: AbortSignal.timeout(10000)
   });
 
   let data = null;
@@ -93,8 +94,12 @@ async function getServerInfo(guildId, include = {}) {
   }
   const query = params.toString() ? `?${params.toString()}` : '';
 
+  // Hard timeout: a hung ER:LC request must never stall callers
+  // (the watchdog loop awaits this every tick — one hang killed it
+  // silently because the next tick was only scheduled afterwards).
   const response = await fetch(`${ERLC_BASE_URL}/v2/server${query}`, {
-    headers: { 'server-key': key, 'Accept': '*/*' }
+    headers: { 'server-key': key, 'Accept': '*/*' },
+    signal: AbortSignal.timeout(10000)
   });
 
   const data = await response.json().catch(() => null);
@@ -171,7 +176,8 @@ async function resolveRobloxUsername(username) {
     const response = await fetch('https://users.roblox.com/v1/usernames/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usernames: [username], excludeBannedUsers: false })
+      body: JSON.stringify({ usernames: [username], excludeBannedUsers: false }),
+      signal: AbortSignal.timeout(8000)
     });
     const data = await response.json().catch(() => null);
     const match = data?.data?.[0];
@@ -187,7 +193,7 @@ async function resolveRobloxUsername(username) {
  */
 async function resolveRobloxId(robloxId) {
   try {
-    const response = await fetch(`https://users.roblox.com/v1/users/${robloxId}`);
+    const response = await fetch(`https://users.roblox.com/v1/users/${robloxId}`, { signal: AbortSignal.timeout(8000) });
     const data = await response.json().catch(() => null);
     if (!data?.name) return null;
     return { id: String(robloxId), name: data.name };

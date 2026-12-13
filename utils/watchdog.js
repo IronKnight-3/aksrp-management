@@ -1016,9 +1016,13 @@ function startWatchdog(client) {
       const gid = process.env.GUILD_ID || client.guilds.cache.first()?.id;
       if (gid) { const s = await loadWatchdogSettings(gid).catch(() => null); if (s?.pollSeconds) ms = Math.min(300000, Math.max(10000, s.pollSeconds * 1000)); }
     } catch { /* default cadence */ }
-    setTimeout(async () => { await processWatchdog(client).catch(() => null); scheduleNext(); }, ms);
+    // Re-arm BEFORE processing: if a tick ever hangs (slow ER:LC/Groq
+    // call), the cadence survives — tickRunning makes overlapping
+    // ticks no-ops until the hung one settles (all fetches now have
+    // hard timeouts, so it always settles).
+    setTimeout(async () => { scheduleNext(); await processWatchdog(client).catch(() => null); }, ms);
   };
-  setTimeout(async () => { await processWatchdog(client).catch(() => null); scheduleNext(); }, 5000);
+  setTimeout(async () => { scheduleNext(); await processWatchdog(client).catch(() => null); }, 5000);
 }
 
 module.exports = { startWatchdog, analyzeImageWithVision, analyzeAvatarWithVision, analyzeReportScreenshot, analyzeAppealScreenshot, buildEvidencePack, loadWatchdogSettings, resolveWatchdogChannel, postAvatarAlert, DEFAULT_WATCHDOG_SETTINGS };
