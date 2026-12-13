@@ -44,7 +44,7 @@ const POLL_MS = 20000;
 // Watchdog tuning (Administration → Watchdog on the dashboard writes
 // GuildConfig.settings.watchdog; env off-switches always win over the
 // panel for the three scanners). Cached 30s per guild.
-const DEFAULT_WATCHDOG_SETTINGS = { pollSeconds: 20, heuristicMinKills: 2, massMinKills: 3, heuristicWindowMinutes: 10, aiKills: true, avatarScan: true, avatarVision: true, nameScan: true };
+const DEFAULT_WATCHDOG_SETTINGS = { pollSeconds: 20, heuristicMinKills: 2, massMinKills: 3, heuristicWindowMinutes: 10, aiKills: true, avatarScan: true, avatarVision: true, nameScan: true, savezoneProtection: true, savezoneKick: true, savezoneRadius: 200 };
 const _wdSettingsCache = new Map();
 async function loadWatchdogSettings(guildId) {
   const now = Date.now();
@@ -67,6 +67,9 @@ async function loadWatchdogSettings(guildId) {
     avatarScan: bool(saved.avatarScan, true) && process.env.WATCHDOG_AVATAR_SCAN !== 'off',
     avatarVision: bool(saved.avatarVision, true) && process.env.WATCHDOG_AVATAR_VISION !== 'off',
     nameScan: bool(saved.nameScan, true) && process.env.WATCHDOG_NAME_SCAN !== 'off',
+    savezoneProtection: bool(saved.savezoneProtection, true) && process.env.WATCHDOG_SAVEZONE !== 'off',
+    savezoneKick: bool(saved.savezoneKick, true) && process.env.WATCHDOG_SAVEZONE_KICK !== 'off',
+    savezoneRadius: num(saved.savezoneRadius, DEFAULT_WATCHDOG_SETTINGS.savezoneRadius, 60, 600),
   };
   if (settings.massMinKills < settings.heuristicMinKills) settings.massMinKills = settings.heuristicMinKills + 1;
   _wdSettingsCache.set(guildId, { at: now, settings });
@@ -124,7 +127,7 @@ function extractJsonObject(text) {
 async function analyzeKillsWithAI(recentKills) {
   if (!process.env.GROQ_API_KEY || recentKills.length === 0) return null;
 
-  const logsText = recentKills.map(k => `Killer: ${k.Killer} | Killed: ${k.Killed} | Time: ${k.Timestamp}`).join('\n');
+  const logsText = recentKills.map(k => `Killer: ${k.Killer} | Killed: ${k.Killed} | Time: ${k.Timestamp}${k._loc ? ` | Location: ${k._loc}` : ''}`).join('\n');
 
   try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -136,7 +139,7 @@ async function analyzeKillsWithAI(recentKills) {
         messages: [
           {
             role: 'system',
-            content: 'You are an ER:LC moderation AI. Analyze these recent kill logs. Look for Mass RDM (one player killing multiple people rapidly), RDM, or suspicious patterns. If you detect a violation, reply in exactly this JSON format: {"flagged": true, "target": "KillerName:RobloxID", "type": "Mass RDM|RDM|VDM", "reason": "Short explanation"}. If it is normal gameplay, reply with {"flagged": false}.'
+            content: 'You are an ER:LC moderation AI. Analyze these recent kill logs. Look for Mass RDM (one player killing multiple people rapidly), RDM, or suspicious patterns. Kills at spawn points, police/fire/DOT stations, the sheriff office, the jail or the hospital are especially suspicious (spawn/station camping) — flag those even for a single kill. If you detect a violation, reply in exactly this JSON format: {"flagged": true, "target": "KillerName:RobloxID", "type": "Mass RDM|RDM|VDM", "reason": "Short explanation"}. If it is normal gameplay, reply with {"flagged": false}.'
           },
           { role: 'user', content: logsText }
         ],
@@ -790,6 +793,119 @@ function resetWatchdogGuildState(guildId) {
   }
 }
 
+// ── Savezones ────────────────────────────────────────────────────────
+// Killing inside (or right at) spawns/stations is treated harder than
+// normal RDM: dedicated "Savezone Kill" alerts, a Kick floor on the
+// suggested punishment, and an automatic in-game :kick when the killer
+// is located inside the zone at detection time. Kill logs carry no
+// coordinates, so kills are joined to live player positions at poll
+// time (≤ poll interval later) — the victim's position says where they
+// died, the killer's shows if they are camping the zone. Centres are
+// ER:LC API coordinates (0–5355 px on the official postals map),
+// derived from the erlc-tools :tpc stud list via the official
+// conversion (LocationX = (z_studs + 5426.232)/2,
+// LocationZ = (4641.842 − x_studs)/2) — station lobbies and their
+// spawns merged, they sit metres apart.
+const SAVEZONES = [
+  { name: 'River City Police Station & Spawn', x: 2860, z: 3515 },
+  { name: "Sheriff's Office & Spawn", x: 3563, z: 1378 },
+  { name: 'DOT Headquarters & Spawn', x: 2328, z: 1799 },
+  { name: 'River City Fire Station 1 & Spawn', x: 1255, z: 3541 },
+  { name: 'Springfield Fire Station 2, Fire & Civilian Spawns', x: 4011, z: 1381 },
+  { name: 'Fairview Fire Station 3 & Spawn', x: 1383, z: 709 },
+  { name: 'River City Civilian Spawn', x: 1561, z: 3847 },
+  { name: 'County Jail & Jail Spawn', x: 3494, z: 2853 },
+  { name: 'Hospital', x: 2712, z: 3322 },
+];
+function savezoneAt(pos, radius) {
+  if (!pos) return null;
+  let best = null;
+  for (const zn of SAVEZONES) {
+    const d = Math.hypot(pos.x - zn.x, pos.z - zn.z);
+    if (d <= radius && (!best || d < best.dist)) best = { name: zn.name, dist: Math.round(d), x: zn.x, z: zn.z };
+  }
+  return best;
+}
+function posLabel(pos) {
+  if (!pos) return 'unknown position';
+  const parts = [];
+  if (pos.street) parts.push(pos.street);
+  if (pos.postal) parts.push(`Postal ${pos.postal}`);
+  if (pos.building) parts.push(`#${pos.building}`);
+  return parts.length ? parts.join(' · ') : `map (${Math.round(pos.x)}, ${Math.round(pos.z)})`;
+}
+// Live positions by lowercased username from a Players fetch. Best
+// effort: players without coordinates are simply absent.
+async function fetchPlayerPositions(guildId) {
+  const data = await erlc.getServerInfo(guildId, { Players: true });
+  const map = new Map();
+  const coord = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+  for (const p of (Array.isArray(data?.Players) ? data.Players : [])) {
+    if (!p || typeof p !== 'object') continue;
+    const name = String(p.Player ?? p.player ?? p.Username ?? p.username ?? p.Name ?? p.name ?? '').trim();
+    if (!name) continue;
+    const loc = (p.Location && typeof p.Location === 'object') ? p.Location : p;
+    const x = coord(loc.LocationX ?? loc.X ?? loc.x);
+    const z = coord(loc.LocationZ ?? loc.Z ?? loc.z);
+    if (x === null || z === null) continue;
+    map.set(name.toLowerCase(), {
+      x, z,
+      postal: String(p.PostalCode ?? p.postal ?? '').trim(),
+      street: String(p.StreetName ?? p.Street ?? p.street ?? '').trim(),
+      building: String(p.Building ?? p.building ?? '').trim(),
+    });
+  }
+  return map;
+}
+// Short location suffix for a kill line, from the positions joined at
+// detection time (victim first — that's where the kill happened).
+function killLocSuffix(k) {
+  if (!k._killerPos && !k._victimPos) return '';
+  const bits = [];
+  if (k._victimPos) bits.push(`victim @ ${posLabel(k._victimPos)}`);
+  if (k._killerPos) bits.push(`killer @ ${posLabel(k._killerPos)}`);
+  return `(${bits.join('; ')})`;
+}
+
+async function postSavezoneAlert(client, guild, alert, { killsText, kickNote, repeatWindowCount, suggestedPunishment }) {
+  const { channel, channelId } = await resolveWatchdogChannel(client, guild);
+  if (!channel) {
+    console.error(`[Watchdog] ${guild.name}: could not fetch watchdog channel ${channelId}. Savezone alert ${alert._id} saved to the database only.`);
+    return;
+  }
+  const avatarUrl = await robloxHeadshotUrl(alert.targetRobloxId).catch(() => null);
+  const headerSection = new SectionBuilder()
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `<:hazard:1516053028258451456> **Watchdog Alert — Savezone Kill**\n` +
+      `**Target:** [${alert.targetUsername}](https://www.roblox.com/users/${alert.targetRobloxId}/profile) (\`${alert.targetRobloxId}\`)\n` +
+      `> ${alert.aiReason}\n` +
+      (kickNote ? `> ${kickNote}\n` : '') +
+      (repeatWindowCount > 0
+        ? `> **Repeat offender:** alert #${repeatWindowCount + 1} in 7 days — suggested punishment: **${suggestedPunishment}**`
+        : `> **Suggested punishment:** ${suggestedPunishment}`)
+    ));
+  if (avatarUrl) headerSection.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
+  const container = new ContainerBuilder();
+  if (typeof container.setAccentColor === 'function') container.setAccentColor(0xe11d48);
+  container
+    .addSectionComponents(headerSection)
+    .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Savezone kills**\n\`\`\`\n${String(killsText || '').slice(0, 1200)}\n\`\`\``));
+  const onDutyRoleId = await resolveOnDutyRoleId(guild);
+  if (onDutyRoleId) {
+    container
+      .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
+  }
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id), caseButton(alert._id)));
+  const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
+    console.error(`[Watchdog] ${guild.name}: failed to post savezone alert:`, err.message);
+    return null;
+  });
+  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); }
+  if (msg) await pingOnDutyRole(channel, guild);
+}
+
 async function processGuild(client, guild) {
   const state = stateForGuild(guild.id);
 
@@ -842,10 +958,114 @@ async function processGuild(client, guild) {
   if (newKills.length === 0) return;
 
   console.log(`[Watchdog] ${guild.name}: ${newKills.length} new kill(s) detected — analyzing.`);
+  const wdSettings = await loadWatchdogSettings(guild.id).catch(() => null);
+
+  // ── Savezone join: where were these kills? Poll-time player positions
+  // (≤ poll interval after the kill) are the best available proxy for
+  // the kill location — kill logs carry no coordinates. The victim's
+  // position says where they died (they may already have respawned at a
+  // spawn, which the radius + killer-proximity checks account for);
+  // the killer's position shows if they are camping a spawn/station.
+  const savezoneKillerIds = new Set();
+  if (wdSettings?.savezoneProtection !== false) {
+    try {
+      const posMap = await fetchPlayerPositions(guild.id).catch(() => new Map());
+      const radius = wdSettings?.savezoneRadius || DEFAULT_WATCHDOG_SETTINGS.savezoneRadius;
+      const groups = new Map(); // Killer string -> [{ k, killerZone, victimZone, zoneHit }]
+      for (const k of newKills) {
+        const killerName = String(k.Killer || '').split(':')[0];
+        const victimName = String(k.Killed || '').split(':')[0];
+        const killerPos = posMap.get(killerName.toLowerCase()) || null;
+        const victimPos = posMap.get(victimName.toLowerCase()) || null;
+        k._killerPos = killerPos;
+        k._victimPos = victimPos;
+        k._loc = killLocSuffix(k);
+        const killerZone = savezoneAt(killerPos, radius);
+        const victimZone = savezoneAt(victimPos, radius);
+        let zoneHit = killerZone;
+        if (!zoneHit && victimZone && killerPos) {
+          const nearDist = Math.hypot(killerPos.x - victimZone.x, killerPos.z - victimZone.z);
+          if (nearDist <= radius * 2.2) zoneHit = { name: victimZone.name, dist: Math.round(nearDist), x: victimZone.x, z: victimZone.z };
+        }
+        if (zoneHit) {
+          const key = String(k.Killer || killerName);
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push({ k, killerZone, victimZone, zoneHit });
+        }
+      }
+      let handled = 0;
+      for (const [killerKey, hits] of groups) {
+        if (handled >= 3) break;
+        handled++;
+        const { name: szName, id: szId } = resolveTarget({ target: killerKey }, newKills);
+        if (!szId) {
+          console.error(`[Watchdog] ${guild.name}: savezone killer "${killerKey}" — no numeric Roblox ID resolved; alert skipped.`);
+          continue;
+        }
+        savezoneKillerIds.add(szId);
+        const dup = await WatchdogAlert.findOne({
+          guildId: guild.id, targetRobloxId: szId, status: 'pending',
+          createdAt: { $gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) }
+        }).catch(() => null);
+        if (dup) {
+          console.log(`[Watchdog] ${guild.name}: ${szName} (${szId}) savezone kill already has a pending alert — not duplicating.`);
+          continue;
+        }
+        const repeatWindowCount = await WatchdogAlert.countDocuments({
+          guildId: guild.id, targetRobloxId: szId,
+          createdAt: { $gte: new Date(Date.now() - 7 * 86400000) }
+        }).catch(() => 0);
+        const suggestedPunishment = repeatWindowCount >= 2 ? 'Ban' : 'Kick';
+        const zoneNames = [...new Set(hits.map((h) => h.zoneHit.name))].join(', ');
+        const killsText = hits.map((h) => `${String(h.k.Killer).replace(/:\d+$/, '')} killed ${String(h.k.Killed).replace(/:\d+$/, '')} — ${h.zoneHit.name}${killLocSuffix(h.k) ? ` ${killLocSuffix(h.k)}` : ''}`).join('\n');
+        const killerInZone = hits.some((h) => h.killerZone);
+        const reason = `Kill(s) in a savezone (${zoneNames}). Locations joined from live player positions at detection time. Killing at spawns/stations is punished harder than normal RDM.`;
+        let szAlert;
+        try {
+          szAlert = await WatchdogAlert.create({
+            guildId: guild.id,
+            targetUsername: szName,
+            targetRobloxId: szId,
+            alertType: 'Savezone Kill',
+            aiReason: reason,
+            recentKills: hits.slice(-5).map((h) => `${h.k.Killer} killed ${h.k.Killed}${killLocSuffix(h.k) ? ` ${killLocSuffix(h.k)}` : ''}`),
+            suggestedPunishment,
+            repeatWindowCount
+          });
+        } catch (err) {
+          console.error(`[Watchdog] ${guild.name}: failed to create savezone alert for ${szName} (${szId}):`, err.message);
+          continue;
+        }
+        // Auto-kick: only when the killer themselves are inside the zone
+        // (strongest evidence they were killing there). Toggleable in
+        // Administration → Watchdog; WATCHDOG_SAVEZONE_KICK=off kills it.
+        let kickNote = '';
+        if (killerInZone && wdSettings?.savezoneKick !== false) {
+          try {
+            await erlc.sendCommand(guild.id, `:kick ${szName}`);
+            kickNote = `**Auto-kicked** in-game (\`:kick ${szName}\`) — killer located inside the savezone.`;
+            console.log(`[Watchdog] ${guild.name}: auto-kicked ${szName} (${szId}) for savezone kill(s) at ${zoneNames}.`);
+          } catch (err) {
+            kickNote = `Auto-kick failed (${err.message}) — kick them manually.`;
+            console.error(`[Watchdog] ${guild.name}: auto-kick for ${szName} failed:`, err.message);
+          }
+        } else if (killerInZone) {
+          kickNote = `Auto-kick is off in the watchdog settings — suggested punishment: **${suggestedPunishment}**.`;
+        } else {
+          kickNote = `Victim was inside the zone and the killer nearby when checked — no auto-kick; suggested punishment: **${suggestedPunishment}**.`;
+        }
+        console.log(`[Watchdog] ${guild.name}: savezone alert for ${szName} (${szId}) — ${reason} ${kickNote}`);
+        await postSavezoneAlert(client, guild, szAlert, { killsText, kickNote, repeatWindowCount, suggestedPunishment }).catch((err) => {
+          console.error(`[Watchdog] ${guild.name}: savezone alert post failed:`, err.message);
+        });
+      }
+    } catch (err) {
+      logThrottled(`savezone-${guild.id}`, `[Watchdog] ${guild.name}: savezone check failed: ${err.message}`);
+    }
+  }
 
   // Deterministic heuristic (works even without a Groq key, and catches
   // repeats the AI might rationalize away): same killer >=2x in 10 min.
-  const wdSettings = await loadWatchdogSettings(guild.id).catch(() => null);
   const wdWindowMs = (wdSettings?.heuristicWindowMinutes || DEFAULT_WATCHDOG_SETTINGS.heuristicWindowMinutes) * 60e3;
   const counts = new Map();
   let anyParsableTimestamp = false;
@@ -884,6 +1104,10 @@ async function processGuild(client, guild) {
     console.error(`[Watchdog] ${guild.name}: flagged "${flagged.target}" but no numeric Roblox ID could be resolved — alert skipped. Raw verdict:`, flagged);
     return;
   }
+  if (savezoneKillerIds.has(targetId)) {
+    console.log(`[Watchdog] ${guild.name}: ${targetName} (${targetId}) already handled as a savezone kill this poll — skipping the generic alert.`);
+    return;
+  }
 
   // Don't spam a fresh alert for the same player on every poll.
   const recentDuplicate = await WatchdogAlert.findOne({
@@ -916,7 +1140,7 @@ async function processGuild(client, guild) {
       targetRobloxId: targetId,
       alertType: String(flagged.type || 'RDM'),
       aiReason: String(flagged.reason || 'Flagged by Watchdog AI from recent kill logs.'),
-      recentKills: newKills.slice(-5).map((k) => `${k.Killer} killed ${k.Killed}`),
+      recentKills: newKills.slice(-5).map((k) => `${k.Killer} killed ${k.Killed}${k._loc ? ` @ ${posLabel(k._victimPos || k._killerPos)}` : ''}`),
       suggestedPunishment,
       repeatWindowCount
     });
@@ -948,7 +1172,7 @@ async function processGuild(client, guild) {
   if (avatarUrl) headerSection.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
 
   const killsText = newKills.slice(-5)
-    .map((k) => `${String(k.Killer).replace(/:\d+$/, '')} killed ${String(k.Killed).replace(/:\d+$/, '')}`)
+    .map((k) => `${String(k.Killer).replace(/:\d+$/, '')} killed ${String(k.Killed).replace(/:\d+$/, '')}${k._victimPos || k._killerPos ? ` @ ${posLabel(k._victimPos || k._killerPos)}` : ''}`)
     .join('\n');
 
   const container = new ContainerBuilder();
@@ -1007,6 +1231,7 @@ function startWatchdog(client) {
     console.warn('[Watchdog] GROQ_API_KEY is not set on the bot host — AI analysis disabled; heuristic detection (repeat kills) still active. Set GROQ_API_KEY in the bot env to enable AI RDM/VDM analysis.');
   }
   console.log(`[Watchdog] Avatar scan ${process.env.WATCHDOG_AVATAR_SCAN === 'off' ? 'DISABLED (WATCHDOG_AVATAR_SCAN=off)' : 'armed'} — blocklist: ${process.env.WATCHDOG_AVATAR_BLOCKLIST ? 'env override' : 'built-in defaults'} (${avatarBlocklistTerms().length} terms); vision check ${process.env.GROQ_API_KEY && process.env.WATCHDOG_AVATAR_VISION !== 'off' ? 'on' : 'off (set GROQ_API_KEY to enable)'}; name scan ${process.env.WATCHDOG_NAME_SCAN === 'off' ? 'off' : 'on'}.`);
+  console.log(`[Watchdog] Savezone protection ${process.env.WATCHDOG_SAVEZONE === 'off' ? 'DISABLED (WATCHDOG_SAVEZONE=off)' : 'armed'} — ${SAVEZONES.length} zones (spawns, PD/FD/DOT/Sheriff stations, jail, hospital); auto-kick ${process.env.WATCHDOG_SAVEZONE_KICK === 'off' ? 'off (WATCHDOG_SAVEZONE_KICK=off)' : 'on for killers caught inside a zone'} (tunable in Administration → Watchdog).`);
   // Dynamic cadence: first tick shortly after startup to seed seen-kills,
   // then re-read the panel pollSeconds before every wait so tuning
   // changes apply without a restart.
