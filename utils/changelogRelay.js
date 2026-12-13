@@ -77,20 +77,27 @@ function buildChangelogContainer(entry) {
   const rawBody = String(entry.body || '').trim() || 'No details provided.';
   const body = rawBody.length > bodyLimit ? `${rawBody.slice(0, bodyLimit).trimEnd()}${truncatedSuffix}` : rawBody;
 
-  const section = new SectionBuilder()
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(header));
-  // Staff entries are internal — no link button to the public page.
-  if (!staff) {
-    section.setButtonAccessory(
-      new ButtonBuilder()
-        .setStyle(ButtonStyle.Link)
-        .setLabel('Web changelog')
-        .setURL(CHANGELOG_URL)
+  const container = new ContainerBuilder();
+  if (staff) {
+    // Staff entries are internal (no public-page button) — and a
+    // Section REQUIRES an accessory component, so a bare section
+    // 400s on send ("Received one or more errors"). Plain text
+    // display for the staff header instead.
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(header));
+  } else {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(header))
+        .setButtonAccessory(
+          new ButtonBuilder()
+            .setStyle(ButtonStyle.Link)
+            .setLabel('Web changelog')
+            .setURL(CHANGELOG_URL)
+        )
     );
   }
 
-  return new ContainerBuilder()
-    .addSectionComponents(section)
+  return container
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(body))
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
@@ -151,6 +158,27 @@ async function findRecentRelayMessage(channel, entryId) {
   return null;
 }
 
+// discord.js DiscordAPIError messages are often uselessly generic
+// ("Received one or more errors") — append the code + first leaf
+// validation error (e.g. components.0.components: accessory required)
+// so the stamped dashboard error says what actually failed.
+function discordErrorDetail(err) {
+  const base = String(err?.message || err || 'Unknown error');
+  const code = err?.code ? ` [${err.code}]` : '';
+  let leaf = '';
+  try {
+    const raw = err?.rawError;
+    const walk = (o, path) => {
+      if (!o || typeof o !== 'object') return null;
+      if (Array.isArray(o._errors) && o._errors.length) return `${path}: ${o._errors[0].message || ''}`;
+      for (const k of Object.keys(o)) { const hit = walk(o[k], path ? `${path}.${k}` : k); if (hit) return hit; }
+      return null;
+    };
+    leaf = walk(raw?.errors || raw, '') || '';
+  } catch { /* ignore */ }
+  return `${base}${code}${leaf ? ` — ${leaf}` : ''}`.slice(0, 300);
+}
+
 function retryDue(entry, now) {
   return !entry.discordRelayNextRetryAt || new Date(entry.discordRelayNextRetryAt).getTime() <= now;
 }
@@ -183,8 +211,8 @@ async function syncEditedEntries(client, channels, guildId) {
       await message.edit({ components: [buildChangelogContainer(entry)], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
       await ChangelogEntry.updateOne({ _id: entry._id }, { $set: { discordRelaySyncedAt: entry.updatedAt || new Date(), discordRelayNextRetryAt: null, discordRelayError: null } }).catch(() => null);
     } catch (err) {
-      await ChangelogEntry.updateOne({ _id: entry._id }, { $set: { discordRelayNextRetryAt: new Date(Date.now() + RETRY_MS), discordRelayError: String(err.message || err).slice(0, 300) } }).catch(() => null);
-      console.error(`[ChangelogRelay] Failed to sync edit for entry ${entry._id}:`, err.message);
+      await ChangelogEntry.updateOne({ _id: entry._id }, { $set: { discordRelayNextRetryAt: new Date(Date.now() + RETRY_MS), discordRelayError: discordErrorDetail(err) } }).catch(() => null);
+      console.error(`[ChangelogRelay] Failed to sync edit for entry ${entry._id}:`, discordErrorDetail(err));
     }
   }
 }
@@ -244,7 +272,7 @@ async function postNewEntries(channel, audience) {
           discordRelayClaimedAt: null,
           discordRelayClaimId: null,
           discordRelayNextRetryAt: new Date(Date.now() + RETRY_MS),
-          discordRelayError: String(err?.message || err).slice(0, 300)
+          discordRelayError: discordErrorDetail(err)
         } }
       ).catch(() => null);
     };
@@ -272,7 +300,7 @@ async function postNewEntries(channel, audience) {
       await sleep(1000);
     } catch (err) {
       await markFailed(err);
-      console.error(`[ChangelogRelay] Failed to post entry ${claimed._id} ("${cleanTitle(claimed.title)}") — will retry in ${RETRY_MS / 1000}s:`, err.message);
+      console.error(`[ChangelogRelay] Failed to post entry ${claimed._id} ("${cleanTitle(claimed.title)}") — will retry in ${RETRY_MS / 1000}s:`, discordErrorDetail(err));
     }
   }
 }
