@@ -17,7 +17,9 @@ const ChangelogEntry = require('../models/ChangelogEntry');
 // poller (started from core/timers.js) posts each newly published
 // entry to the Discord changelog channel as a ComponentsV2
 // container, exactly once, and edits that message when the web
-// entry is edited afterwards.
+// entry is edited afterwards. Entries marked audience:'staff' (the
+// Staff Changelog in the same admin tab) go to the staff changelog
+// channel instead and never appear on the public web changelog.
 //
 // Exactly-once mechanics:
 //  - Published-but-unposted entries post oldest-first, a few per
@@ -32,6 +34,8 @@ const ChangelogEntry = require('../models/ChangelogEntry');
 //    error surfaces in the admin list and retries on its own.
 
 const CHANGELOG_CHANNEL_ID = process.env.CHANGELOG_DISCORD_CHANNEL_ID || '1482025915923038289';
+const STAFF_CHANGELOG_CHANNEL_ID = process.env.STAFF_CHANGELOG_DISCORD_CHANNEL_ID || '1459609024507940973';
+function audienceClass(entry) { return entry?.audience === 'staff' ? 'staff' : 'public'; }
 const CHANGELOG_URL = process.env.CHANGELOG_URL || 'https://aksrp-dashboard-frontend.vercel.app/changelog';
 const CLAIM_STALE_MS = 5 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
@@ -61,8 +65,11 @@ function cleanTitle(title) {
 function buildChangelogContainer(entry) {
   const tag = TAG_META[String(entry.tag || 'update').toLowerCase()] || TAG_META.update;
   const epoch = Math.floor(eventTime(entry) / 1000) || Math.floor(Date.now() / 1000);
+  const staff = audienceClass(entry) === 'staff';
   const header = `## ${cleanTitle(entry.title)}\n-# ${tag.label}${entry.pinned ? ' · Pinned' : ''} · <t:${epoch}:F> · <t:${epoch}:R>`;
-  const footer = `-# Posted from the web changelog · Entry ID: \`${String(entry._id)}\``;
+  const footer = staff
+    ? `-# Posted from the staff changelog · Entry ID: \`${String(entry._id)}\``
+    : `-# Posted from the web changelog · Entry ID: \`${String(entry._id)}\``;
   const truncatedSuffix = '\n\n... continued on the web changelog.';
   // Keep the whole container comfortably under Discord's 4000-char
   // ComponentsV2 text budget (the web form allows 6000-char bodies).
@@ -71,13 +78,16 @@ function buildChangelogContainer(entry) {
   const body = rawBody.length > bodyLimit ? `${rawBody.slice(0, bodyLimit).trimEnd()}${truncatedSuffix}` : rawBody;
 
   const section = new SectionBuilder()
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(header))
-    .setButtonAccessory(
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(header));
+  // Staff entries are internal — no link button to the public page.
+  if (!staff) {
+    section.setButtonAccessory(
       new ButtonBuilder()
         .setStyle(ButtonStyle.Link)
         .setLabel('Web changelog')
         .setURL(CHANGELOG_URL)
     );
+  }
 
   return new ContainerBuilder()
     .addSectionComponents(section)
@@ -109,7 +119,7 @@ function retryDue(entry, now) {
   return !entry.discordRelayNextRetryAt || new Date(entry.discordRelayNextRetryAt).getTime() <= now;
 }
 
-async function syncEditedEntries(client, channel, guildId) {
+async function syncEditedEntries(client, channels, guildId) {
   const now = Date.now();
   const rows = await ChangelogEntry
     .find({ published: true, discordMessageId: { $exists: true, $ne: null } })
@@ -124,9 +134,10 @@ async function syncEditedEntries(client, channel, guildId) {
   }).slice(0, MAX_EDITS_PER_POLL);
 
   for (const entry of due) {
-    const targetChannel = !entry.discordChannelId || entry.discordChannelId === channel.id
-      ? channel
-      : await resolveChannel(client, guildId, entry.discordChannelId).catch(() => null);
+    const audienceChannel = channels[audienceClass(entry)] || null;
+    const targetChannel = !entry.discordChannelId
+      ? audienceChannel
+      : (channels.public?.id === entry.discordChannelId ? channels.public : channels.staff?.id === entry.discordChannelId ? channels.staff : await resolveChannel(client, guildId, entry.discordChannelId).catch(() => null));
     const message = targetChannel ? await targetChannel.messages.fetch(entry.discordMessageId).catch(() => null) : null;
     if (!message) {
       await ChangelogEntry.updateOne({ _id: entry._id }, { $set: { discordRelaySyncedAt: entry.updatedAt || new Date(), discordRelayNextRetryAt: null, discordRelayError: 'Discord message not found when syncing a web edit (deleted?).' } }).catch(() => null);
@@ -142,11 +153,12 @@ async function syncEditedEntries(client, channel, guildId) {
   }
 }
 
-async function postNewEntries(channel) {
+async function postNewEntries(channel, audience) {
   const now = new Date();
   const staleBefore = new Date(now.getTime() - CLAIM_STALE_MS);
+  const audienceFilter = audience === 'staff' ? { audience: 'staff' } : { audience: { $ne: 'staff' } };
   const candidates = await ChangelogEntry
-    .find({ published: true, $or: [{ discordRelayedAt: { $exists: false } }, { discordRelayedAt: null }] })
+    .find({ published: true, ...audienceFilter, $or: [{ discordRelayedAt: { $exists: false } }, { discordRelayedAt: null }] })
     .sort({ createdAt: 1 })
     .limit(100)
     .lean()
@@ -237,16 +249,27 @@ async function relayChangelogEntries(client) {
   if (!guildId) return;
   running = true;
   try {
-    const channel = await resolveChannel(client, guildId).catch(() => null);
-    if (!channel) {
+    const [publicChannel, staffChannel] = await Promise.all([
+      resolveChannel(client, guildId, CHANGELOG_CHANNEL_ID).catch(() => null),
+      resolveChannel(client, guildId, STAFF_CHANGELOG_CHANNEL_ID).catch(() => null),
+    ]);
+    const channels = { public: publicChannel, staff: staffChannel };
+    if (!publicChannel && !staffChannel) {
       if (Date.now() - lastChannelErrorLogAt > 10 * 60 * 1000) {
         lastChannelErrorLogAt = Date.now();
-        console.error(`[ChangelogRelay] Changelog channel ${CHANGELOG_CHANNEL_ID} unavailable (missing or not text-based); will keep retrying.`);
+        console.error(`[ChangelogRelay] Changelog channels unavailable (public ${CHANGELOG_CHANNEL_ID}, staff ${STAFF_CHANGELOG_CHANNEL_ID}); will keep retrying.`);
       }
       return;
     }
-    await syncEditedEntries(client, channel, guildId);
-    await postNewEntries(channel);
+    if (!publicChannel || !staffChannel) {
+      if (Date.now() - lastChannelErrorLogAt > 10 * 60 * 1000) {
+        lastChannelErrorLogAt = Date.now();
+        console.error(`[ChangelogRelay] ${!publicChannel ? `Public changelog channel ${CHANGELOG_CHANNEL_ID}` : `Staff changelog channel ${STAFF_CHANGELOG_CHANNEL_ID}`} unavailable (missing or not text-based); that audience will retry next poll.`);
+      }
+    }
+    await syncEditedEntries(client, channels, guildId);
+    if (publicChannel) await postNewEntries(publicChannel, 'public');
+    if (staffChannel) await postNewEntries(staffChannel, 'staff');
   } catch (err) {
     console.error('[ChangelogRelay] Poll failed:', err.message);
   } finally {
@@ -256,6 +279,7 @@ async function relayChangelogEntries(client) {
 
 module.exports = {
   CHANGELOG_CHANNEL_ID,
+  STAFF_CHANGELOG_CHANNEL_ID,
   CHANGELOG_URL,
   buildChangelogContainer,
   relayChangelogEntries
