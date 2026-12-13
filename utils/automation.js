@@ -8,6 +8,7 @@ const LeaveOfAbsence = require('../models/LeaveOfAbsence');
 const Verification = require('../models/Verification');
 const Shift = require('../models/Shift');
 const WatchdogAlert = require('../models/WatchdogAlert');
+const CourtCase = require('../models/CourtCase');
 
 // Automation engine (Administration → Automations). Every minute the
 // timers loop calls evaluateAutomations(): each enabled rule's trigger
@@ -125,6 +126,41 @@ const COLLECTORS = {
     if (!info || info.count < threshold) return [];
     const day = new Date().toISOString().slice(0, 10);
     return [{ dedupeKey: `playersAbove:${threshold}:${day}`, ctx: { actorId: '', players: info.count, maxPlayers: info.maxPlayers, threshold } }];
+  },
+  'court.caseFiled': async (guildId) => {
+    const rows = await CourtCase.find({ guildId, createdAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ createdAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((c) => ({
+      dedupeKey: `casefiled:${c._id}`,
+      ctx: {
+        actorId: c.createdById, caseId: String(c._id), caseNumber: c.caseNumber || '', defendantName: c.defendantName || '',
+        division: c.division, charges: Array.isArray(c.charges) ? c.charges.join(', ') : String(c.charges || ''),
+        hearingAt: iso(c.hearingAt), judgeName: c.judgeName || '', lawyerName: c.lawyerName || '',
+      },
+    }));
+  },
+  'court.hearingSoon': async (guildId, params) => {
+    const hours = Math.max(1, Number(params?.hours) || 24);
+    const now = new Date();
+    const rows = await CourtCase.find({ guildId, status: 'scheduled', hearingAt: { $gte: now, $lte: new Date(now.getTime() + hours * 3600000) } }).sort({ hearingAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((c) => ({
+      dedupeKey: `hearingsoon:${c._id}:${new Date(c.hearingAt).getTime()}`,
+      ctx: {
+        actorId: c.defendantDiscordId, caseId: String(c._id), caseNumber: c.caseNumber || '', defendantName: c.defendantName || '',
+        division: c.division, charges: Array.isArray(c.charges) ? c.charges.join(', ') : String(c.charges || ''),
+        hearingAt: iso(c.hearingAt), judgeName: c.judgeName || '', lawyerName: c.lawyerName || '',
+      },
+    }));
+  },
+  'court.verdict': async (guildId) => {
+    const rows = await CourtCase.find({ guildId, decidedAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ decidedAt: 1 }).limit(20).lean().catch(() => []);
+    return (rows || []).map((c) => ({
+      dedupeKey: `verdict:${c._id}`,
+      ctx: {
+        actorId: c.defendantDiscordId, caseId: String(c._id), caseNumber: c.caseNumber || '', defendantName: c.defendantName || '',
+        division: c.division, outcome: c.verdict?.outcome || '', sentenceMinutes: c.verdict?.sentenceMinutes || 0,
+        fineAmount: c.verdict?.fineAmount || 0, licensePoints: c.verdict?.licensePoints || 0,
+      },
+    }));
   },
 };
 
