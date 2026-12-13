@@ -130,7 +130,7 @@ const CATEGORIES = {
     color: 0x3498DB,
     access: { type: 'public' },
     commands: [
-      { name: 'training announce', description: 'Announce a capped training session when ER:LC has at least 30 players.' },
+      { name: 'training announce', description: 'Announce a capped training session when ER:LC meets the minimum player count (Administration → Training Requirements).' },
       { name: 'training result', description: 'Record a trainee’s scores and pass or fail result.' },
       { name: 'training request', description: 'Request a training during an active session, once per hour.' },
       { name: 'training cancel', description: 'Cancel your training announcement and notify registered trainees.' }

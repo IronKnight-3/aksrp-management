@@ -57,7 +57,9 @@ function emptyConfig(guildId) {
       serverInviteLink: 'https://discord.gg/vgc7EJnZJa',
       erlcApiKey: process.env.ERLC_API_KEY || null,
       dockApiKey: process.env.DOCK_API_KEY || null,
-      dockPid: process.env.DOCK_PID || 'PID-pECxvpkG'
+      dockPid: process.env.DOCK_PID || 'PID-pECxvpkG',
+      trainingMinPlayers: 30,
+      trainingQuizPassScore: 5
     }
   };
 }

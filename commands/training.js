@@ -12,6 +12,7 @@ const TrainingRequestCooldown = require('../models/TrainingRequestCooldown');
 const erlc = require('../utils/erlc');
 const training = require('../utils/training');
 const sessionManagement = require('../modules-packages/sessionManagement');
+const { getGuildConfig } = require('../utils/guildConfig');
 
 const REQUEST_COOLDOWN_MS = 60 * 60 * 1000;
 const MAX_TRAINING_CAPACITY = 40;
@@ -81,8 +82,11 @@ async function handleAnnounce(interaction) {
   const playerCount = serverInfo?.CurrentPlayers != null && Number.isFinite(currentPlayers)
     ? currentPlayers
     : Array.isArray(serverInfo?.Players) ? serverInfo.Players.length : null;
-  if (playerCount === null) return interaction.editReply({ content: 'The ER:LC API did not return a player list, so I cannot verify the 30-player minimum.' });
-  if (playerCount < 30) return interaction.editReply({ content: `Training announcements require at least 30 players in ER:LC. The server currently has ${playerCount}.` });
+  const guildCfg = await getGuildConfig(interaction.guild.id).catch(() => null);
+  const cfgMin = Number(guildCfg?.settings?.trainingMinPlayers);
+  const minPlayers = Number.isFinite(cfgMin) && guildCfg?.settings?.trainingMinPlayers != null ? Math.max(0, Math.min(500, Math.floor(cfgMin))) : 30;
+  if (playerCount === null) return interaction.editReply({ content: `The ER:LC API did not return a player list, so I cannot verify the ${minPlayers}-player minimum.` });
+  if (playerCount < minPlayers) return interaction.editReply({ content: `Training announcements require at least ${minPlayers} players in ER:LC. The server currently has ${playerCount}.` });
 
   const channel = await interaction.guild.channels.fetch(training.TRAINING_NOTICE_CHANNEL_ID).catch(() => null);
   if (!channel?.isTextBased()) return interaction.editReply({ content: `The training notices channel <#${training.TRAINING_NOTICE_CHANNEL_ID}> is unavailable.` });
