@@ -19,7 +19,7 @@ async function resolveDockConfig(guildId) {
   const apiKey = config.settings?.dockApiKey;
   const pid = config.settings?.dockPid;
   if (!apiKey) {
-    const err = new Error('No Dock API key configured for this server yet — an admin needs to run /config settings-set key:"Dock API Key".');
+    const err = new Error('No Dock API key configured yet — set the DOCK_API_KEY env var on the bot host and restart the bot.');
     err.notConfigured = true;
     throw err;
   }
@@ -72,7 +72,7 @@ async function createVerificationSession(pid, clientId, guildId) {
   const resolved = await resolveDockConfig(guildId);
   const effectivePid = resolved.pid || pid;
   if (!effectivePid) {
-    const err = new Error('No Dock PID configured for this server yet — an admin needs to run /config settings-set key:"Dock PID".');
+    const err = new Error('No Dock PID configured yet — set the DOCK_PID env var on the bot host and restart the bot.');
     err.notConfigured = true;
     throw err;
   }

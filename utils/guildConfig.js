@@ -93,6 +93,22 @@ async function getGuildConfig(guildId) {
       if (doc) GuildConfig.updateOne({ guildId }, { $set: { 'settings.erlcApiKey': envKey } }).catch(() => null);
     }
   }
+  // Same heal for the Dock key/PID: the env seed in emptyConfig only
+  // applies when the config doc is first created, so a doc created
+  // before DOCK_API_KEY was set on the host (or a rotated key) stayed
+  // broken forever and every Roblox verification link failed with
+  // "No Dock API key configured". Env is the only source in this
+  // build (there is no /config command), so heal on any mismatch.
+  const envDockKey = String(process.env.DOCK_API_KEY || '').trim();
+  if (envDockKey && data.settings?.dockApiKey !== envDockKey) {
+    data.settings = { ...(data.settings || {}), dockApiKey: envDockKey };
+    if (doc) GuildConfig.updateOne({ guildId }, { $set: { 'settings.dockApiKey': envDockKey } }).catch(() => null);
+  }
+  const envDockPid = String(process.env.DOCK_PID || '').trim();
+  if (envDockPid && data.settings?.dockPid !== envDockPid) {
+    data.settings = { ...(data.settings || {}), dockPid: envDockPid };
+    if (doc) GuildConfig.updateOne({ guildId }, { $set: { 'settings.dockPid': envDockPid } }).catch(() => null);
+  }
   cache.set(guildId, { data, fetchedAt: Date.now() });
   return data;
 }

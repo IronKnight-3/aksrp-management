@@ -48,7 +48,10 @@ async function syncRank(discordId, discordRoleId, action = 'promote') {
   const robloxId = verifyData.robloxId;
 
   try {
-    const memberUrl = `https://apis.roblox.com/cloud/v2/groups/${GROUP_ID}/memberships?filter=${encodeURIComponent(`user=="users/${robloxId}"`) }`;
+    // CEL filter syntax: user == 'users/<id>' (single quotes — the
+    // old double-quoted form is a parse error and every rank sync
+    // failed at the Fetch Member step).
+    const memberUrl = `https://apis.roblox.com/cloud/v2/groups/${GROUP_ID}/memberships?filter=${encodeURIComponent(`user == 'users/${robloxId}'`)}`;
     const memberRes = await fetch(memberUrl, { headers: { 'x-api-key': API_KEY } });
 
     if (!memberRes.ok) {
