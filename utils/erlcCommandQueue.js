@@ -20,7 +20,7 @@ async function processErlcCommandQueue() {
   if (mongoose.connection.readyState !== 1) return;
   running = true;
   try {
-    const docs = await ErlcCommandQueue.find({ guildId, status: 'pending' }).sort({ createdAt: 1 }).limit(5).lean();
+    const docs = await ErlcCommandQueue.find({ guildId, status: 'pending', $or: [{ runAt: { $exists: false } }, { runAt: null }, { runAt: { $lte: new Date() } }] }).sort({ createdAt: 1 }).limit(5).lean();
     for (const doc of docs) {
       // Atomic claim: only whoever flips pending→processing executes it
       // (the API's direct-send fallback claims pending→direct instead).
@@ -30,6 +30,13 @@ async function processErlcCommandQueue() {
         { new: true },
       );
       if (!claimed) continue;
+      // Scheduled commands (e.g. the second :jail of a spaced sentence)
+      // far past their slot were overtaken by release/expiry \u2014 skip
+      // them instead of running them hours late.
+      if (claimed.runAt && new Date(claimed.runAt).getTime() < Date.now() - 15 * 60000) {
+        await ErlcCommandQueue.updateOne({ _id: claimed._id }, { $set: { status: 'failed', resultMessage: 'Skipped: scheduled time passed (sentence no longer running).', completedAt: new Date() } }).catch(() => null);
+        continue;
+      }
       try {
         const data = await erlc.sendCommand(guildId, claimed.command);
         await ErlcCommandQueue.updateOne({ _id: claimed._id }, {
