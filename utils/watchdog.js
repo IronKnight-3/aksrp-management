@@ -199,22 +199,34 @@ function resolveTarget(aiResult, kills) {
 }
 
 async function resolveWatchdogChannel(client, guild) {
-  let channelId = null;
+  let configuredId = null;
 
   try {
     const { getGuildConfig } = require('./guildConfig');
     const config = await getGuildConfig(guild.id);
-    channelId = config?.channels?.watchdogChannelId
+    configuredId = config?.channels?.watchdogChannelId
       || config?.channels?.watchdogChannel
       || config?.settings?.watchdogChannelId
       || null;
   } catch { /* fall through to env/default */ }
 
-  channelId = channelId || process.env.WATCHDOG_CHANNEL_ID || DEFAULT_WATCHDOG_CHANNEL_ID;
-
-  const channel = await guild.channels.fetch(channelId).catch(() => null)
-    || await client.channels.fetch(channelId).catch(() => null);
-  return { channel, channelId };
+  // Try each candidate in order and use the first fetchable text
+  // channel. Previously a stale configured ID (channel deleted/moved,
+  // or the bot lost access) poisoned every alert — alerts were saved
+  // to the database but never posted to Discord, and the default
+  // channel was never tried.
+  const candidates = [...new Set([configuredId, process.env.WATCHDOG_CHANNEL_ID, DEFAULT_WATCHDOG_CHANNEL_ID].filter(Boolean))];
+  for (const channelId of candidates) {
+    const channel = await guild.channels.fetch(channelId).catch(() => null)
+      || await client.channels.fetch(channelId).catch(() => null);
+    if (channel && (typeof channel.isTextBased !== 'function' || channel.isTextBased())) {
+      if (configuredId && channelId !== configuredId) {
+        console.warn(`[Watchdog] ${guild.name}: configured watchdog channel ${configuredId} could not be fetched — falling back to ${channelId}. Update it in Administration → Discord channels.`);
+      }
+      return { channel, channelId };
+    }
+  }
+  return { channel: null, channelId: candidates[0] || DEFAULT_WATCHDOG_CHANNEL_ID };
 }
 
 // Roblox head-and-shoulders headshot URL for the alert thumbnail.
@@ -640,10 +652,10 @@ async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Av
   container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id), caseButton(alert._id)));
 
   const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
-    console.error(`[Watchdog] ${guild.name}: failed to post avatar alert:`, err.message);
+    console.error(`[Watchdog] ${guild.name}: failed to post avatar alert to #${channel.name}:`, err.message);
     return null;
   });
-  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); }
+  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); console.log(`[Watchdog] ${guild.name}: avatar alert posted to #${channel.name} (message ${msg.id}).`); }
   if (msg) await pingOnDutyRole(channel, guild);
 }
 
@@ -899,10 +911,10 @@ async function postSavezoneAlert(client, guild, alert, { killsText, kickNote, re
   }
   container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id), caseButton(alert._id)));
   const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
-    console.error(`[Watchdog] ${guild.name}: failed to post savezone alert:`, err.message);
+    console.error(`[Watchdog] ${guild.name}: failed to post savezone alert to #${channel.name}:`, err.message);
     return null;
   });
-  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); }
+  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); console.log(`[Watchdog] ${guild.name}: savezone alert posted to #${channel.name} (message ${msg.id}).`); }
   if (msg) await pingOnDutyRole(channel, guild);
 }
 
@@ -1205,6 +1217,7 @@ async function processGuild(client, guild) {
   if (msg) {
     alert.messageId = msg.id;
     await alert.save().catch(() => null);
+    console.log(`[Watchdog] ${guild.name}: alert posted to #${channel.name} (message ${msg.id}).`);
   }
   if (msg) await pingOnDutyRole(channel, guild);
 }
