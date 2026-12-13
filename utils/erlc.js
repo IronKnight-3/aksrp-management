@@ -21,6 +21,11 @@ function buildJoinUrl() {
 }
 
 async function resolveApiKey(guildId) {
+  // Env first (same resolution order as sessionManagement/automation),
+  // then the per-guild DB config — so ERLC_API_KEY in the bot env works
+  // even when the guild's stored config has no key yet.
+  const envKey = String(process.env.ERLC_API_KEY || process.env.ERLC_SERVER_KEY || '').trim();
+  if (envKey) return envKey;
   if (!guildId) {
     const err = new Error('No guild context available — cannot resolve an ER:LC API key.');
     err.notConfigured = true;

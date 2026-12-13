@@ -82,6 +82,17 @@ async function getGuildConfig(guildId) {
   }
 
   const data = doc || emptyConfig(guildId);
+  // Heal configs created before ERLC_API_KEY was set in env: the env
+  // seed in emptyConfig only applies at creation, so an existing null
+  // key would otherwise stay null forever (watchdog/rank-sync skipping
+  // the guild despite a configured env key).
+  if (!data.settings?.erlcApiKey) {
+    const envKey = String(process.env.ERLC_API_KEY || process.env.ERLC_SERVER_KEY || '').trim();
+    if (envKey) {
+      data.settings = { ...(data.settings || {}), erlcApiKey: envKey };
+      if (doc) GuildConfig.updateOne({ guildId }, { $set: { 'settings.erlcApiKey': envKey } }).catch(() => null);
+    }
+  }
   cache.set(guildId, { data, fetchedAt: Date.now() });
   return data;
 }
