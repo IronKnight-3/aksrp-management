@@ -63,23 +63,26 @@ module.exports = {
       if (!id || id === OWNER_ID) continue;
       devNames.push(await plainName(client, id).catch(() => id));
     }
-    const developersLine = devNames.length
-      ? devNames.map((n) => `\`${n}\``).join(', ')
-      : 'none granted yet';
+    const developersLine = devNames.length ? devNames.join(', ') : 'none granted yet';
 
     const infoLines = [
-      `> **Version:** \`${botVersion}\``,
-      `> **Owner:** \`${ownerName}\``,
+      `> **Version:** ${botVersion}`,
+      `> **Owner:** ${ownerName}`,
       `> **Web Developers:** ${developersLine}`,
-      `> **Uptime:** \`${uptimeStr}\``,
-      `> **Latency:** \`${wsPing}ms\``,
-      `> **Servers:** \`${guildCount}\``,
+      `> **Uptime:** ${uptimeStr}`,
+      `> **Latency:** ${wsPing}ms`,
+      `> **Servers:** ${guildCount}`,
     ];
-    if (commandCount) infoLines.push(`> **Commands:** \`${commandCount}\``);
+    if (commandCount) infoLines.push(`> **Commands:** ${commandCount}`);
     infoLines.push(
-      `> **Node.js:** \`${process.version}\``,
-      `> **discord.js:** \`v${require('discord.js').version}\``,
+      `> **Node.js:** ${process.version}`,
+      `> **discord.js:** v${require('discord.js').version}`,
     );
+
+    const featuresText =
+      `**What this bot does**
+` +
+      `AKSRP's all-in-one staff toolkit — moderation (infractions, reports, tickets, appeals), on-duty shifts with quota tracking, staff trainings and handbooks, and an ER:LC watchdog that flags mass-RDM/VDM, suspicious names and bad avatars for staff review. It also powers the multi-department CAD (LEO / FD / DOT / civilian characters with live map, economy and court) shared with the web dashboard — issue something in Discord and it shows on the site, and vice versa.`;
 
     const container = new ContainerBuilder()
       .addTextDisplayComponents(
@@ -91,6 +94,10 @@ module.exports = {
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(infoLines.join('\n'))
+      )
+      .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(featuresText)
       )
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
