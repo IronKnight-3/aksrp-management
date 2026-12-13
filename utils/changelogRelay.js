@@ -104,6 +104,39 @@ async function resolveChannel(client, guildId, channelId = CHANGELOG_CHANNEL_ID)
   return channel && channel.isTextBased() && typeof channel.send === 'function' ? channel : null;
 }
 
+// Fallback when the configured channel ID doesn't resolve (wrong ID,
+// channel recreated, ...): find the guild's text channel by name
+// predicate. Only channels the bot can actually see/send to qualify.
+async function resolveChannelByName(client, guildId, predicate) {
+  const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+  if (!guild) return null;
+  await guild.channels.fetch().catch(() => null);
+  try { await guild.channels.fetchActiveThreads?.().catch(() => null); } catch { /* older discord.js */ }
+  const hits = guild.channels.cache
+    .filter((c) => c.isTextBased() && typeof c.send === 'function' && predicate(String(c.name || '').toLowerCase()))
+    .sort((a, b) => ((a.position ?? 0) - (b.position ?? 0)) || (a.id < b.id ? -1 : 1));
+  return hits.first() || null;
+}
+
+const isStaffChangelogName = (n) => n.includes('staff') && n.includes('changelog');
+const isPublicChangelogName = (n) => n.includes('changelog') && !n.includes('staff');
+
+// When an audience's channel can't be resolved at all, stamp the
+// pending entries so the dashboard shows "Discord failed" instead of
+// the entry silently never posting.
+async function stampAudienceError(audience, message) {
+  const audienceFilter = audience === 'staff' ? { audience: 'staff' } : { audience: { $ne: 'staff' } };
+  await ChangelogEntry.updateMany(
+    {
+      published: true,
+      ...audienceFilter,
+      $or: [{ discordRelayedAt: { $exists: false } }, { discordRelayedAt: null }],
+      discordRelayError: { $ne: message }
+    },
+    { $set: { discordRelayError: message } }
+  ).catch(() => null);
+}
+
 async function findRecentRelayMessage(channel, entryId) {
   try {
     const messages = await channel.messages.fetch({ limit: 25 });
@@ -249,10 +282,20 @@ async function relayChangelogEntries(client) {
   if (!guildId) return;
   running = true;
   try {
-    const [publicChannel, staffChannel] = await Promise.all([
+    let [publicChannel, staffChannel] = await Promise.all([
       resolveChannel(client, guildId, CHANGELOG_CHANNEL_ID).catch(() => null),
       resolveChannel(client, guildId, STAFF_CHANGELOG_CHANNEL_ID).catch(() => null),
     ]);
+    if (!publicChannel) {
+      publicChannel = await resolveChannelByName(client, guildId, isPublicChangelogName).catch(() => null);
+      if (publicChannel) console.log(`[ChangelogRelay] Public changelog channel ID ${CHANGELOG_CHANNEL_ID} did not resolve — using #${publicChannel.name} (${publicChannel.id}) found by name.`);
+    }
+    if (!staffChannel) {
+      staffChannel = await resolveChannelByName(client, guildId, isStaffChangelogName).catch(() => null);
+      if (staffChannel) console.log(`[ChangelogRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${staffChannel.name} (${staffChannel.id}) found by name.`);
+    }
+    if (!publicChannel) await stampAudienceError('public', `Discord changelog channel not found (ID ${CHANGELOG_CHANNEL_ID} and no #changelog channel by name).`);
+    if (!staffChannel) await stampAudienceError('staff', `Staff changelog channel not found (ID ${STAFF_CHANGELOG_CHANNEL_ID} and no #staff-changelog channel by name).`);
     const channels = { public: publicChannel, staff: staffChannel };
     if (!publicChannel && !staffChannel) {
       if (Date.now() - lastChannelErrorLogAt > 10 * 60 * 1000) {

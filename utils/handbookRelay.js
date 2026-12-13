@@ -6,7 +6,25 @@ const { ContainerBuilder, MessageFlags, SeparatorBuilder, SeparatorSpacingSize, 
 // handbook is created/edited/deleted; the bot relays it to the staff
 // changelog channel, oldest first, up to 3 per poll. No accent color —
 // changelog posts intentionally render plain.
-const STAFF_CHANGELOG_CHANNEL_ID = '1459609024507940973';
+const STAFF_CHANGELOG_CHANNEL_ID = process.env.STAFF_CHANGELOG_DISCORD_CHANNEL_ID || '1459609024507940973';
+
+// Same fallback as the changelog relay: if the configured ID doesn't
+// resolve, find the guild's staff changelog channel by name.
+async function resolveStaffChannel(client) {
+  const byId = await client.channels.fetch(STAFF_CHANGELOG_CHANNEL_ID).catch(() => null);
+  if (byId?.isTextBased?.() && typeof byId.send === 'function') return byId;
+  const guildId = process.env.GUILD_ID;
+  if (!guildId) return null;
+  const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+  if (!guild) return null;
+  await guild.channels.fetch().catch(() => null);
+  const hits = guild.channels.cache
+    .filter((c) => c.isTextBased() && typeof c.send === 'function' && String(c.name || '').toLowerCase().includes('staff') && String(c.name || '').toLowerCase().includes('changelog'))
+    .sort((a, b) => ((a.position ?? 0) - (b.position ?? 0)) || (a.id < b.id ? -1 : 1));
+  const found = hits.first() || null;
+  if (found) console.log(`[HandbookRelay] Staff changelog channel ID ${STAFF_CHANGELOG_CHANNEL_ID} did not resolve — using #${found.name} (${found.id}) found by name.`);
+  return found;
+}
 const HandbookChangePost = mongoose.models.HandbookChangePost
   || mongoose.model('HandbookChangePost', new mongoose.Schema({}, { strict: false }));
 
@@ -33,8 +51,8 @@ async function relayHandbookPosts(client) {
   if (running || mongoose.connection.readyState !== 1) return;
   running = true;
   try {
-    const channel = await client.channels.fetch(STAFF_CHANGELOG_CHANNEL_ID).catch(() => null);
-    if (!channel?.isTextBased?.()) return;
+    const channel = await resolveStaffChannel(client).catch(() => null);
+    if (!channel) return;
     const pending = await HandbookChangePost.find({ guildId: process.env.GUILD_ID || undefined, posted: { $ne: true } })
       .sort({ createdAt: 1 }).limit(3).lean().catch(() => []); // guildId undefined matches missing-field docs too
     const rows = (pending || []).filter((p) => !process.env.GUILD_ID || !p.guildId || String(p.guildId) === String(process.env.GUILD_ID));
