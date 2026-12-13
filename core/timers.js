@@ -28,6 +28,10 @@ setInterval(async () => {
 // the bot executes them from its allowlisted IP (the API host's IP is
 // rejected by ER:LC). See utils/erlcCommandQueue.js.
 setInterval(() => { processErlcCommandQueue().catch(() => null); }, 2000);
+
+// Dashboard automation rules (Administration → Automations): evaluated
+// every minute; each triggering event fires a rule exactly once.
+setInterval(() => { try { require('../utils/automation').evaluateAutomations(process.env.GUILD_ID).catch(() => null); } catch {} }, 60000);
 const { retryUnpostedAutomaticTerminationRequests } = require('../utils/infractionApprovals');
 
 // Re-assert the quarantine role's channel denies periodically in case
