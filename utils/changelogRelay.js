@@ -118,7 +118,7 @@ async function resolveChannelByName(client, guildId, predicate) {
   return hits.first() || null;
 }
 
-const isStaffChangelogName = (n) => n.includes('staff') && n.includes('changelog');
+const isStaffChangelogName = (n) => n.includes('staff') && (n.includes('changelog') || n.includes('change-log') || n.includes('change_log'));
 const isPublicChangelogName = (n) => n.includes('changelog') && !n.includes('staff');
 
 // When an audience's channel can't be resolved at all, stamp the
@@ -308,6 +308,11 @@ async function relayChangelogEntries(client) {
       if (Date.now() - lastChannelErrorLogAt > 10 * 60 * 1000) {
         lastChannelErrorLogAt = Date.now();
         console.error(`[ChangelogRelay] ${!publicChannel ? `Public changelog channel ${CHANGELOG_CHANNEL_ID}` : `Staff changelog channel ${STAFF_CHANGELOG_CHANNEL_ID}`} unavailable (missing or not text-based); that audience will retry next poll.`);
+        if (!staffChannel) {
+          const guild = client.guilds.cache.get(guildId);
+          const visible = guild ? guild.channels.cache.filter((c) => c.isTextBased()).map((c) => `#${c.name}`).filter((n) => /staff|changelog/i.test(n)) : [];
+          console.error(`[ChangelogRelay] Text channels matching /staff|changelog/ visible to the bot: ${visible.join(', ') || '(none)'}. If the staff changelog channel is private, grant the bot's role View Channel + Send Messages there.`);
+        }
       }
     }
     await syncEditedEntries(client, channels, guildId);
