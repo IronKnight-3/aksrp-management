@@ -15,11 +15,14 @@ module.exports = [
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const now = new Date();
+      // No future-start requirement (matches the web enroll endpoint):
+      // a trainee can still claim a spot after the start time while the
+      // training is announced — the trainer closes sign-ups by
+      // completing/cancelling it.
       const updated = await StaffTraining.findOneAndUpdate({
         guildId: interaction.guild.id,
         trainingId,
         status: 'announced',
-        startAt: { $gt: now },
         'attendees.traineeId': { $ne: interaction.user.id },
         $expr: { $lt: [{ $size: '$attendees' }, '$capacity'] }
       }, {
@@ -32,7 +35,7 @@ module.exports = [
         if (current.attendees.some(entry => entry.traineeId === interaction.user.id)) {
           return interaction.editReply({ content: 'You already reserved a spot in this training.' });
         }
-        if (current.status !== 'announced' || current.startAt.getTime() <= Date.now()) {
+        if (current.status !== 'announced') {
           return interaction.editReply({ content: 'This training is no longer accepting attendees.' });
         }
         if (current.attendees.length >= current.capacity) {
