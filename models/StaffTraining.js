@@ -26,7 +26,14 @@ const staffTrainingSchema = new mongoose.Schema({
   attendees: { type: [traineeResultSchema], default: [] },
   status: { type: String, enum: ['announced', 'completed', 'cancelled', 'expired'], default: 'announced' },
   completedAt: { type: Date, default: null },
-  cancelledAt: { type: Date, default: null }
+  cancelledAt: { type: Date, default: null },
+  // Web-managed visibility + per-training quiz gate (shared with the
+  // dashboard API's loose schema; declared here so bot saves don't
+  // strip them under strict mode).
+  visibleToTrainees: { type: Boolean, default: true },
+  visibleAt: { type: Date, default: null },
+  quizOpen: { type: Boolean, default: false },
+  quizOpenedAt: { type: Date, default: null }
 }, { timestamps: true });
 
 staffTrainingSchema.index({ guildId: 1, trainerId: 1, status: 1, startAt: -1 });
