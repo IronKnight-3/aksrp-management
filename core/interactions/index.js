@@ -10,6 +10,7 @@ const selectMenuHandlers = [
   ...require('./selectMenus/watchdog'),
   ...require('./selectMenus/reportPunish'),
   ...require('./selectMenus/embedMenuResponses'),
+  ...require('./selectMenus/trainingChecklist'),
 ];
 const buttonHandlers = [
   ...require('./buttons/appeals'),

@@ -42,6 +42,12 @@ try {
   setTimeout(runChangelogRelay, 10000);
   setInterval(runChangelogRelay, 30000);
 } catch {}
+// Idle on-duty detection: flags staff clocked in + in-game who have
+// not moved for 10+ minutes to management in the watchdog channel.
+try {
+  const { startIdleDuty } = require('../utils/idleDuty');
+  startIdleDuty(client);
+} catch {}
 const { retryUnpostedAutomaticTerminationRequests } = require('../utils/infractionApprovals');
 
 // Re-assert the quarantine role's channel denies periodically in case

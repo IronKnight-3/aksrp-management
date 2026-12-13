@@ -42,6 +42,7 @@ module.exports = [
         }
         const notes = interaction.fields.getTextInputValue('notes').trim();
         const result = resultRaw.toLowerCase();
+        const checklist = training.takePendingChecklist(training.pendingChecklistKey({ trainerId, trainingId, traineeId, result }));
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         const session = await StaffTraining.findOne({
@@ -97,6 +98,13 @@ module.exports = [
         }
 
         const submittedAt = new Date();
+        const attendeeSet = {
+          'attendees.$.result': result,
+          'attendees.$.scores': scores,
+          'attendees.$.trainerNotes': notes,
+          'attendees.$.resultSubmittedAt': submittedAt,
+        };
+        if (checklist) attendeeSet['attendees.$.checklist'] = checklist;
         const updated = await StaffTraining.findOneAndUpdate({
           _id: session._id,
           trainerId,
@@ -104,10 +112,7 @@ module.exports = [
           attendees: { $elemMatch: { traineeId, result: null } }
         }, {
           $set: {
-            'attendees.$.result': result,
-            'attendees.$.scores': scores,
-            'attendees.$.trainerNotes': notes,
-            'attendees.$.resultSubmittedAt': submittedAt,
+            ...attendeeSet,
             status: 'completed',
             completedAt: session.completedAt || submittedAt
           }
@@ -125,7 +130,8 @@ module.exports = [
           result,
           scores,
           notes,
-          trainingId
+          trainingId,
+          checklist
         });
         const publicMessage = await resultChannel.send({
           components: [resultContainer],
@@ -146,7 +152,7 @@ module.exports = [
         });
 
         const trainerDmSent = await interaction.user.send({
-          components: [training.buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId })],
+          components: [training.buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist })],
           flags: MessageFlags.IsComponentsV2,
           allowedMentions: { parse: [] }
         }).then(() => true).catch(error => {

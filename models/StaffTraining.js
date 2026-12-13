@@ -10,6 +10,7 @@ const traineeResultSchema = new mongoose.Schema({
     modcallHandling: { type: Number, default: null },
     professionalism: { type: Number, default: null }
   },
+  checklist: { type: Map, of: Boolean, default: undefined },
   trainerNotes: { type: String, default: '' },
   resultSubmittedAt: { type: Date, default: null }
 }, { _id: false });

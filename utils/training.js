@@ -120,7 +120,51 @@ function buildTrainingCancellationContainer({ trainerId, trainingId }) {
     .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
 }
 
-function buildTrainingResultContainer({ traineeId, trainerId, result, scores, notes, trainingId }) {
+// End-of-training trainer checklist. The trainer must work through
+// these items for every attendee when submitting a result (bot:
+// select the items NOT met before the score modal; web: tick boxes
+// on the attendee row). Stored per attendee as checklist {key: bool}.
+const TRAINING_CHECKLIST_ITEMS = [
+  { key: 'ontime', label: 'Arrived on time & stayed for the full training' },
+  { key: 'instructions', label: 'Followed trainer instructions' },
+  { key: 'driving', label: 'Driving met the required standard' },
+  { key: 'spag', label: 'SPaG was acceptable' },
+  { key: 'modcall', label: 'Modcall handling demonstrated' },
+  { key: 'professionalism', label: 'Professionalism & conduct throughout' },
+  { key: 'rules', label: 'Understands key rules (RDM/VDM/SEV, scenes)' },
+];
+function checklistFromNotMet(notMet = []) {
+  const out = {};
+  for (const item of TRAINING_CHECKLIST_ITEMS) out[item.key] = !notMet.includes(item.key);
+  return out;
+}
+function checklistSummaryLines(checklist) {
+  if (!checklist) return [];
+  const met = TRAINING_CHECKLIST_ITEMS.filter((i) => checklist[i.key]);
+  const missed = TRAINING_CHECKLIST_ITEMS.filter((i) => checklist[i.key] === false);
+  const lines = [`> Checklist: ${met.length}/${TRAINING_CHECKLIST_ITEMS.length} met`];
+  if (missed.length) lines.push(`> Not met: ${missed.map((i) => i.label).join('; ')}`);
+  return lines;
+}
+// Pending checklist selections between the bot's checklist select
+// menu and the score modal (in-memory; 15-minute TTL).
+const _pendingChecklists = new Map();
+function pendingChecklistKey({ trainerId, trainingId, traineeId, result }) {
+  return `${trainerId}|${trainingId}|${traineeId}|${result}`;
+}
+function setPendingChecklistNotMet(key, notMetKeys) {
+  const now = Date.now();
+  for (const [k, v] of _pendingChecklists) if (now - v.at > 15 * 60 * 1000) _pendingChecklists.delete(k);
+  _pendingChecklists.set(key, { notMet: [...(notMetKeys || [])], at: now });
+}
+function takePendingChecklist(key) {
+  const pending = _pendingChecklists.get(key);
+  _pendingChecklists.delete(key);
+  if (!pending || Date.now() - pending.at > 15 * 60 * 1000) return null;
+  return checklistFromNotMet(pending.notMet);
+}
+
+function buildTrainingResultContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist }) {
   const passed = result === 'pass';
   const status = passed ? 'Passed' : 'Failed';
   const lines = [
@@ -133,6 +177,7 @@ function buildTrainingResultContainer({ traineeId, trainerId, result, scores, no
     `> SPaG: ${scores.spag}/10`,
     `> Modcall handling: ${scores.modcallHandling}/10`,
     `> Professionalism: ${scores.professionalism}/10`,
+    ...checklistSummaryLines(checklist),
     `> Trainer notes: ${notes || 'No additional notes provided.'}`,
     ''
   ];
@@ -150,7 +195,7 @@ function buildTrainingResultContainer({ traineeId, trainerId, result, scores, no
     .addMediaGalleryComponents(banner(TRAINING_BOTTOM_BANNER_URL));
 }
 
-function buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId }) {
+function buildTrainingResultTrainerContainer({ traineeId, trainerId, result, scores, notes, trainingId, checklist }) {
   const passed = result === 'pass';
   const status = passed ? 'Passed' : 'Failed';
   const lines = [
@@ -162,6 +207,7 @@ function buildTrainingResultTrainerContainer({ traineeId, trainerId, result, sco
     `> SPaG: ${scores.spag}/10`,
     `> Modcall handling: ${scores.modcallHandling}/10`,
     `> Professionalism: ${scores.professionalism}/10`,
+    ...checklistSummaryLines(checklist),
     `> Trainer notes: ${notes || 'No additional notes provided.'}`,
     '',
     `**Training ID:** \`${trainingId}\``
@@ -218,6 +264,12 @@ module.exports = {
   buildTrainingCancellationContainer,
   buildTrainingResultContainer,
   buildTrainingResultTrainerContainer,
+  TRAINING_CHECKLIST_ITEMS,
+  checklistFromNotMet,
+  checklistSummaryLines,
+  pendingChecklistKey,
+  setPendingChecklistNotMet,
+  takePendingChecklist,
   refreshAnnouncement,
   getWeeklyTrainingCount
 };

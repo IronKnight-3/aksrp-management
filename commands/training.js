@@ -5,7 +5,10 @@ const {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
-  MessageFlags
+  MessageFlags,
+  StringSelectMenuBuilder,
+  ButtonBuilder,
+  ButtonStyle
 } = require('discord.js');
 const StaffTraining = require('../models/StaffTraining');
 const TrainingRequestCooldown = require('../models/TrainingRequestCooldown');
@@ -137,7 +140,25 @@ async function handleResult(interaction) {
   if (session.startAt.getTime() > Date.now()) {
     return interaction.reply({ content: `This training has not started yet. It starts <t:${Math.floor(session.startAt.getTime() / 1000)}:R>.`, flags: MessageFlags.Ephemeral });
   }
-  return interaction.showModal(trainingResultModal(session.trainingId, trainee.id, interaction.user.id, result));
+  // End-of-training checklist first: the trainer selects anything the
+  // trainee did NOT meet (empty = all met), then continues to the
+  // score modal. The selection is held in utils/training.js pending
+  // state and consumed by the modal submit handler.
+  const checklistSelect = new StringSelectMenuBuilder()
+    .setCustomId(`stafftraining_checklist_select_${session.trainingId}_${trainee.id}_${result}`)
+    .setPlaceholder('Select checklist items NOT met (skip if all met)')
+    .setMinValues(0)
+    .setMaxValues(training.TRAINING_CHECKLIST_ITEMS.length)
+    .addOptions(training.TRAINING_CHECKLIST_ITEMS.map((item) => ({ label: item.label.slice(0, 100), value: item.key })));
+  return interaction.reply({
+    content: `End-of-training checklist for <@${trainee.id}> — select anything they did **not** meet, then press Continue. Leave the selection empty if everything was met.`,
+    components: [
+      new ActionRowBuilder().addComponents(checklistSelect),
+      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`stafftraining_checklist_continue_${session.trainingId}_${trainee.id}_${result}`).setLabel('Continue to scores').setStyle(ButtonStyle.Primary)),
+    ],
+    flags: MessageFlags.Ephemeral,
+    allowedMentions: { parse: [] }
+  });
 }
 
 async function handleCancel(interaction) {

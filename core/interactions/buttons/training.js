@@ -52,5 +52,17 @@ module.exports = [
         return interaction.reply({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => null);
       }
     }
+  },
+  {
+    // Continue button under the end-of-training checklist select:
+    // opens the score modal (pending checklist is consumed on submit).
+    match: interaction => interaction.isButton() && interaction.customId.startsWith('stafftraining_checklist_continue_'),
+    async handle(interaction) {
+      const match = String(interaction.customId).match(/^stafftraining_checklist_continue_([A-Z0-9]+)_(\d{17,20})_(pass|fail)$/i);
+      if (!match) return interaction.reply({ content: 'This checklist is invalid.', flags: MessageFlags.Ephemeral });
+      const [, trainingId, traineeId, result] = match;
+      const { trainingResultModal } = require('../../../commands/training');
+      return interaction.showModal(trainingResultModal(trainingId, traineeId, interaction.user.id, result.toLowerCase()));
+    }
   }
 ];
