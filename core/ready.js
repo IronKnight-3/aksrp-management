@@ -8,27 +8,42 @@ client.once('clientReady', async () => {
   // Dashboard liveness heartbeat: the web /api/status reads botHeartbeatAt
   // from the shared BotControl doc and shows the bot offline when it's
   // stale (>3 min, i.e. 3 missed beats). Touched now and every 60s.
-  const { touchBotHeartbeat, resolveBotCommit } = require('../utils/botControl');
+  const { touchBotHeartbeat, resolveBotCommit, buildVersionLabel } = require('../utils/botControl');
   const hbGuildId = process.env.GUILD_ID;
   if (hbGuildId) {
-    const botVersion = resolveBotCommit();
     const startedAt = new Date();
     (async () => {
       try {
         const BotControlModel = require('../models/BotControl');
-        const prev = await BotControlModel.findOne({ guildId: hbGuildId }).select('botVersion').lean().catch(() => null);
-        await touchBotHeartbeat(hbGuildId, { botVersion, botStartedAt: startedAt });
+        const prev = await BotControlModel.findOne({ guildId: hbGuildId }).select('botVersion botHeartbeatAt botBuildSeq').lean().catch(() => null);
+        // Sequential build counter: +1 on every boot, the source of the
+        // dashboard version ("1.1", "1.2", ...) since the host panel
+        // cannot resolve a git commit at runtime.
+        const counterDoc = await BotControlModel.findOneAndUpdate(
+          { guildId: hbGuildId }, { $inc: { botBuildSeq: 1 } }, { upsert: true, new: true }
+        ).select('botBuildSeq').lean().catch(() => null);
+        const seq = counterDoc?.botBuildSeq || 0;
+        const commit = resolveBotCommit();
+        const versionLabel = buildVersionLabel(seq, commit);
+        let prevDeploy = null;
+        await touchBotHeartbeat(hbGuildId, { botVersion: versionLabel, botStartedAt: startedAt, botBuildSeq: seq });
         try {
           const BotDeployModel = require('../models/BotDeploy');
-          await BotDeployModel.create({ guildId: hbGuildId, commit: botVersion, startedAt });
+          prevDeploy = await BotDeployModel.findOne({ guildId: hbGuildId }).sort({ startedAt: -1 }).select('commit startedAt').lean().catch(() => null);
+          await BotDeployModel.create({ guildId: hbGuildId, commit, buildSeq: seq, version: versionLabel, startedAt });
           // Keep the deploy history bounded (newest 200 boots).
           const stale = await BotDeployModel.find({ guildId: hbGuildId }).sort({ startedAt: -1 }).skip(200).select('_id').lean();
           if (stale.length) await BotDeployModel.deleteMany({ _id: { $in: stale.map((d) => d._id) } });
         } catch (e) { console.warn('[ready] BotDeploy write failed:', e.message); }
-        // One-time deploy confirmation DM to the server owner when the
-        // commit actually changed — no need to watch the host console
-        // after every push. Delayed so startup panels are up first.
-        if (botVersion !== 'unknown' && prev?.botVersion !== botVersion) {
+        // Deploy confirmation DM to the server owner — no need to watch
+        // the host console after every push. Fires on the first tracked
+        // boot, on a known commit change, or after real downtime
+        // (>2 min since the last heartbeat = deploy/restart, not a
+        // crash loop's instant reboot). Delayed so panels are up first.
+        const downtimeMs = prev?.botHeartbeatAt ? startedAt.getTime() - new Date(prev.botHeartbeatAt).getTime() : Infinity;
+        const firstTracked = !prev?.botVersion || prev.botVersion === 'unknown';
+        const commitChanged = commit !== 'unknown' && prevDeploy?.commit && prevDeploy.commit !== 'unknown' && prevDeploy.commit !== commit;
+        if (firstTracked || commitChanged || downtimeMs > 120000) {
           setTimeout(async () => {
             try {
               const guild = await client.guilds.fetch(hbGuildId).catch(() => null);
@@ -36,10 +51,12 @@ client.once('clientReady', async () => {
               if (owner && guild) {
                 const { findMissingSeedBanners } = require('../utils/bannerUrls');
                 const missing = await findMissingSeedBanners(guild).catch(() => []);
+                const prevLabel = prev?.botVersion && prev.botVersion !== 'unknown' ? prev.botVersion : null;
                 const lines = [
-                  '# Bot deployed',
-                  `Commit \`${botVersion}\` is live (previously \`${prev.botVersion}\`). Startup complete — heartbeat OK.`,
+                  '# Bot updated',
+                  `Version \`${versionLabel}\` is live${prevLabel ? ` (previously \`${prevLabel}\`)` : ''}. Startup complete — heartbeat OK.`,
                 ];
+                if (commit !== 'unknown') lines.push(`Commit \`${String(commit).slice(0, 7)}\` — previous deploy \`${prevDeploy?.commit && prevDeploy.commit !== 'unknown' ? String(prevDeploy.commit).slice(0, 7) : 'unknown'}\`.`);
                 if (missing?.length) lines.push(`**Banner warning:** ${missing.length} seed banner(s) not found in the banner channel (${missing.join(', ')}) — galleries using them may disappear.`);
                 await owner.send({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
               }

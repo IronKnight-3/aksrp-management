@@ -35,7 +35,11 @@ const schema = new mongoose.Schema({
   // Deploy identity stamped at startup (core/ready.js) for the dashboard
   // Bot Control tab: which commit is running + when this process booted.
   botVersion: { type: String, default: null },
-  botStartedAt: { type: Date, default: null }
+  botStartedAt: { type: Date, default: null },
+  // Sequential build counter, incremented once per boot in core/ready.js.
+  // The dashboard version is derived from it ("1.<seq>") because the
+  // hosting panel cannot resolve a git commit at runtime.
+  botBuildSeq: { type: Number, default: 0 }
 });
 
 module.exports = mongoose.model('BotControl', schema);

@@ -206,12 +206,23 @@ function resolveBotCommit() {
   return 'unknown';
 }
 
+// Dashboard version label: the sequential build counter is the source
+// of truth ("1.1", "1.2", ... one increment per boot, stored in Mongo),
+// with the git commit appended as a short suffix when the host can
+// resolve one. Guaranteed non-"unknown" after the first boot.
+function buildVersionLabel(seq, commit) {
+  const short = commit && commit !== 'unknown' ? String(commit).slice(0, 7) : null;
+  if (typeof seq === 'number' && seq > 0) return short ? `1.${seq} (${short})` : `1.${seq}`;
+  return short || 'unknown';
+}
+
 async function touchBotHeartbeat(guildId, extras) {
   if (!guildId || mongoose.connection.readyState !== 1) return;
   try {
     const $set = { botHeartbeatAt: new Date() };
     if (extras?.botVersion) $set.botVersion = String(extras.botVersion).slice(0, 64);
     if (extras?.botStartedAt) $set.botStartedAt = extras.botStartedAt;
+    if (typeof extras?.botBuildSeq === 'number') $set.botBuildSeq = extras.botBuildSeq;
     await BotControl.updateOne({ guildId }, { $set }, { upsert: true });
   } catch (err) {
     console.error('[BotControl] heartbeat failed:', err.message);
@@ -323,6 +334,7 @@ module.exports = {
   setRaidModeDb,
   touchBotHeartbeat,
   resolveBotCommit,
+  buildVersionLabel,
   getBlockReason,
   maintenanceLines,
   systemForCommand,

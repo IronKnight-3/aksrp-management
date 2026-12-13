@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 const { denyMissingRole } = require('../utils/permissions');
-const { resolveBotCommit } = require('../utils/botControl');
+const { resolveBotCommit, buildVersionLabel } = require('../utils/botControl');
 const { findMissingSeedBanners } = require('../utils/bannerUrls');
 
 function stripCommentsAndStrings(code) {
@@ -127,11 +127,13 @@ module.exports = {
     } catch {}
     let heartbeatText = 'unknown';
     let hbAgeS = null;
+    let botLabel = null;
     try {
-      const bc = await mongoose.connection.db.collection('botcontrols').findOne({ guildId: interaction.guild.id }, { projection: { botHeartbeatAt: 1, botStartedAt: 1 } }).catch(() => null);
+      const bc = await mongoose.connection.db.collection('botcontrols').findOne({ guildId: interaction.guild.id }, { projection: { botHeartbeatAt: 1, botStartedAt: 1, botVersion: 1, botBuildSeq: 1 } }).catch(() => null);
       if (bc?.botHeartbeatAt) {
         hbAgeS = Math.max(0, Math.round((Date.now() - new Date(bc.botHeartbeatAt).getTime()) / 1000));
         heartbeatText = `${hbAgeS}s ago${bc.botStartedAt ? ` · up <t:${Math.floor(new Date(bc.botStartedAt).getTime() / 1000)}:R>` : ''}`;
+        botLabel = bc.botVersion && bc.botVersion !== 'unknown' ? bc.botVersion : buildVersionLabel(bc.botBuildSeq, botCommit);
       } else heartbeatText = 'no heartbeat recorded';
     } catch { heartbeatText = 'check failed'; }
     let restartsText = 'unknown';
@@ -259,7 +261,7 @@ module.exports = {
 
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `**Runtime & Deploy**\n` +
-        `<a:checkmark:1482036290022015014> **Bot Version:** ${botCommit === 'unknown' ? 'unknown (see bot console)' : botCommit}\n` +
+        `<a:checkmark:1482036290022015014> **Bot Version:** ${botLabel || (botCommit !== 'unknown' ? botCommit : 'unknown')}\n` +
         `**Uptime:** ${upText} · **Memory:** ${memText} · **Node:** v${process.version.replace(/^v/, '')} · **Restarts:** ${restartsText}`
       ));
 

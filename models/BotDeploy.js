@@ -7,6 +7,9 @@ const mongoose = require('mongoose');
 const botDeploySchema = new mongoose.Schema({
   guildId: { type: String, required: true },
   commit: { type: String, default: null },
+  // Sequential build number + display label ("1.<seq>") for this boot.
+  buildSeq: { type: Number, default: null },
+  version: { type: String, default: null },
   startedAt: { type: Date, default: Date.now },
 });
 
