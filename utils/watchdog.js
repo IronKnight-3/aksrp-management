@@ -363,10 +363,10 @@ async function robloxAvatarAssets(userId) {
   if (!/^\d+$/.test(id)) return [];
   try {
     const r = await fetch(`https://avatar.roblox.com/v1/users/${id}/avatar`, { signal: AbortSignal.timeout(5000) });
-    if (!r.ok) return [];
+    if (!r.ok) { logThrottled('avatar-assets-http', `[Watchdog] Roblox avatar API for ${id} returned HTTP ${r.status} - avatar item scan skipped for this player.`); return []; }
     const d = await r.json().catch(() => null);
     return Array.isArray(d?.assets) ? d.assets.map((a) => ({ id: a.id, name: String(a.name || ''), type: a.assetType?.name || 'Item' })) : [];
-  } catch { return []; }
+  } catch (e) { logThrottled('avatar-assets-err', `[Watchdog] Roblox avatar fetch failed for ${id}: ${e.message}`); return []; }
 }
 
 async function robloxProfileNames(userId) {
@@ -422,7 +422,7 @@ function suspiciousNameHit(names) {
 // Matching is token-based (camelCase split + leetspeak-normalized), NOT
 // raw substring - otherwise legit items false-flag ("grape" contains
 // "rape", "document" contains "cum", "ponytail" contains "tail").
-const AVATAR_ANIMALS = new Set(['cat', 'dog', 'bunny', 'rabbit', 'fox', 'wolf', 'bear', 'mouse', 'rat', 'hamster', 'squirrel', 'deer', 'moose', 'goat', 'sheep', 'cow', 'pig', 'horse', 'shark', 'dinosaur', 'dino', 'dragon', 'lion', 'tiger', 'leopard', 'cheetah', 'monkey', 'gorilla', 'ape', 'frog', 'toad', 'chicken', 'duck', 'owl', 'bird', 'eagle', 'panda', 'koala', 'raccoon', 'skunk', 'otter', 'beaver', 'hedgehog', 'bat', 'spider', 'snake', 'lizard', 'turtle', 'fish', 'octopus', 'squid']);
+const AVATAR_ANIMALS = new Set(['cat', 'dog', 'bunny', 'rabbit', 'fox', 'wolf', 'bear', 'mouse', 'rat', 'hamster', 'squirrel', 'deer', 'moose', 'goat', 'sheep', 'cow', 'pig', 'horse', 'shark', 'dinosaur', 'dino', 'dragon', 'lion', 'tiger', 'leopard', 'cheetah', 'monkey', 'gorilla', 'ape', 'frog', 'toad', 'chicken', 'duck', 'duckling', 'kitty', 'kitten', 'puppy', 'chick', 'owl', 'bird', 'eagle', 'panda', 'koala', 'raccoon', 'skunk', 'otter', 'beaver', 'hedgehog', 'bat', 'spider', 'snake', 'lizard', 'turtle', 'fish', 'octopus', 'squid']);
 function avatarTokens(s) {
   const leet = { '0': 'o', '1': 'i', '2': 'z', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g', '@': 'a', '$': 's' };
   return String(s || '')
@@ -433,7 +433,10 @@ function avatarTokens(s) {
     .split(/[^a-z]+/)
     .filter(Boolean);
 }
-function avatarNameMatchesBlocklist(name, terms) {
+// Scoped to head/face-type items only (a grotesque/meme face worn AS
+// the head), so innocent names elsewhere ("Ugly Sweater" shirt) pass.
+const HEAD_ONLY_BAD_TOKENS = new Set(['ugly', 'weird', 'derpy', 'goofy', 'meme', 'troll', 'rage', 'wojak', 'creepy', 'creepypasta', 'horror', 'scary', 'spooky', 'eerie', 'grotesque', 'distorted', 'deformed', 'scream', 'screaming', 'nightmare', 'ghoul', 'mutant', 'haunted', 'jumpscare', 'terrifying', 'uncanny', 'disturbing']);
+function avatarNameMatchesBlocklist(name, terms, assetType = '') {
   const tokens = avatarTokens(name);
   if (!tokens.length) return false;
   for (const term of terms) {
@@ -450,14 +453,23 @@ function avatarNameMatchesBlocklist(name, terms) {
       }
     }
   }
-  // Non-human feature patterns: animal ears/head, animal mask/onesie,
-  // standalone tail ("ponytail" hair is a different token - safe).
+  // Non-human / grotesque feature patterns. The asset TYPE matters:
+  // a head/face item whose name mentions an animal (a "Rubber Duck"
+  // DynamicHead) replaces the player's actual head, which the old
+  // adjacency-only check missed - it required the animal token to sit
+  // immediately before head/ears, so innocuous names slipped through
+  // ("...creepy horror human - Dynamic Head" has no animal token at
+  // all, and a bare "Duck" Head asset never matched either).
+  const typeKey = String(assetType || '').toLowerCase().replace(/[^a-z]/g, '');
+  const isHeadType = typeKey === 'head' || typeKey.endsWith('head') || typeKey.startsWith('face');
+  const animalPresent = tokens.some((t) => AVATAR_ANIMALS.has(t));
+  const featurePresent = tokens.some((t) => ['head', 'face', 'mask', 'ears', 'ear', 'tail', 'onesie', 'costume', 'hood', 'headband', 'beak'].includes(t));
+  if (animalPresent && featurePresent) return true;
+  if (animalPresent && (isHeadType || typeKey === 'hat')) return true;
   for (let i = 0; i < tokens.length; i++) {
-    const prev = tokens[i - 1];
-    if ((tokens[i] === 'ears' || tokens[i] === 'ear' || tokens[i] === 'head') && prev && AVATAR_ANIMALS.has(prev)) return true;
-    if (tokens[i] === 'tail' && prev !== 'pony' && prev !== 'pigtail') return true;
-    if ((tokens[i] === 'mask' || tokens[i] === 'onesie' || tokens[i] === 'costume') && tokens.some((t) => AVATAR_ANIMALS.has(t))) return true;
+    if (tokens[i] === 'tail' && tokens[i - 1] !== 'pony' && tokens[i - 1] !== 'pigtail') return true;
   }
+  if (isHeadType && tokens.some((t) => HEAD_ONLY_BAD_TOKENS.has(t))) return true;
   return false;
 }
 
@@ -496,6 +508,9 @@ const DEFAULT_AVATAR_BLOCKLIST = [
   'demons', 'demonic', 'devil', 'devils', 'dragon', 'dragons', 'robot', 'robots', 'robotic', 'android',
   'androids', 'cyborg', 'mech', 'animal', 'animals', 'paw', 'paws', 'hoof', 'hooves', 'snout', 'muzzle',
   'whiskers', 'fangs', 'claw', 'claws',
+  'horror', 'creepy', 'creepypasta', 'scary', 'spooky', 'eerie', 'grotesque', 'distorted', 'deformed',
+  'mutant', 'ghoul', 'nightmare', 'haunted', 'jumpscare', 'terrifying', 'uncanny', 'disturbing',
+  'scream', 'screaming', 'scream face', 'screaming face', 'horror face', 'scary face',
 ];
 function avatarBlocklistTerms() {
   const env = String(process.env.WATCHDOG_AVATAR_BLOCKLIST || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -510,7 +525,10 @@ function avatarBlocklistTerms() {
 // is the current multimodal successor. A 404 model_not_found falls back
 // to qwen3.8 so a stale env value cannot kill vision permanently.
 async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag = 'vision' }) {
-  if (!process.env.GROQ_API_KEY || !imageUrl) return null;
+  if (!process.env.GROQ_API_KEY || !imageUrl) {
+    if (!imageUrl && process.env.GROQ_API_KEY) logThrottled(`${logTag}-noimage`, `[Watchdog] ${logTag}: no image URL to analyse (thumbnail fetch failed).`);
+    return null;
+  }
   const candidates = [...new Set([process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', 'qwen/qwen3.8-27b'].map((m) => String(m).trim()).filter(Boolean))];
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
@@ -556,7 +574,7 @@ async function analyzeAvatarWithVision(username, imageUrl) {
   const parsed = await analyzeImageWithVision({
     logTag: 'avatar-vision',
     imageUrl,
-    systemPrompt: 'You moderate a Roblox ER:LC roleplay server. You are shown a player\'s full-body Roblox avatar render. Flag it ONLY if it is clearly inappropriate: sexualized or nude-looking body/shirt/pants designs, explicit or offensive text/symbols drawn on the avatar or clothing, gore, hate or extremist symbols, or obscene imagery. Normal game outfits, uniforms, faces, hats, hair, toy/game weapons and accessories are FINE and must not be flagged. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.',
+    systemPrompt: 'You moderate a Roblox ER:LC realistic roleplay server and are shown a full-body Roblox avatar render of a player. Flag it if it is clearly inappropriate or unrealistic for a serious roleplay server: sexualized or nude-looking body/shirt/pants designs; explicit or offensive text or symbols on the avatar or clothing; gore; hate or extremist symbols; obscene imagery; a non-human, animal, mascot, cartoon-object or creature head or face replacing a normal human head (for example an animal, duck, robot or monster head); a grotesque, horror, screaming or distorted meme face, head or body (unnaturally stretched or deformed features, creepy horror face, gaping mouth, bulging eyes) instead of a normal human face; or non-human body parts such as animal ears or tail, claws, hooves or a snout. Normal human faces, hair, hats, uniforms and realistic outfits are FINE even if plain or unfashionable, and a cartoon logo or print on a shirt, pants or backpack is FINE by itself. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.',
     userText: `Avatar of Roblox user ${username}. Is it clearly inappropriate per the rules?`,
   });
   return parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
@@ -820,7 +838,7 @@ async function scanAvatarsForGuild(client, guild) {
     if (await dupFor('Inappropriate Avatar')) continue;
 
     const assets = await robloxAvatarAssets(id).catch(() => []);
-    const flaggedAssets = blocklist.length ? assets.filter((a) => avatarNameMatchesBlocklist(a.name, blocklist)) : [];
+    const flaggedAssets = blocklist.length ? assets.filter((a) => avatarNameMatchesBlocklist(a.name, blocklist, a.type)) : [];
     const fullBodyUrl = await robloxFullBodyUrl(id).catch(() => null);
     const visionReason = visionOn ? await analyzeAvatarWithVision(name, fullBodyUrl).catch(() => null) : null;
     if (!flaggedAssets.length && !visionReason) continue;
