@@ -6,19 +6,25 @@ const watchdog = require('./watchdog');
 
 // Teleport/exploit detection from per-minute map position samples
 // (MapSample points written by the API sampler: {n, x, z, t}).
-// A player who was standing/slow in the previous interval and then
-// appears a long way away in the next one is flagged as a suspected
-// teleport for staff review - blatant jumps only, since a minute of
-// legit driving covers real distance. Tunable via env:
-//   TELEPORT_MIN_JUMP (default 1500 units)
-//   TELEPORT_PREV_MAX  (default 250 units - previous-interval movement ceiling)
+// A player is only flagged when the full pattern fits: present in
+// four consecutive samples, essentially still the minute BEFORE the
+// jump, a huge displacement in one interval, and essentially still
+// again the minute AFTER landing. That still→jump→still pattern is a
+// teleport; still→jump→still is NOT how driving/sprinting looks
+// (fast players keep moving the next minute), and requiring all four
+// samples (with no unspawned (0,0) sentinel points) keeps spawn-ins
+// from flagging. Displacement alone can't separate a minute of fast
+// driving from a teleport, so the before/after stillness is what
+// makes this usable. Tunable via env:
+//   TELEPORT_MIN_JUMP (default 3000 units per minute of gap)
+//   TELEPORT_PREV_MAX  (default 250 units - before/after movement ceiling)
 // Alerts dedupe 1h per player and escalate Warn → Kick → Ban over 7 days
 // like other watchdog alerts. Nothing is punished automatically.
 // Staff-role holders (incl. trainers) are IMMUNE - they :tp to users.
 const MapSample = mongoose.models.MapSample
   || mongoose.model('MapSample', new mongoose.Schema({}, { strict: false }));
 
-const MIN_JUMP = Math.max(300, Math.floor(Number(process.env.TELEPORT_MIN_JUMP) || 1500));
+const MIN_JUMP = Math.max(300, Math.floor(Number(process.env.TELEPORT_MIN_JUMP) || 3000));
 const PREV_MAX = Math.max(50, Math.floor(Number(process.env.TELEPORT_PREV_MAX) || 250));
 const DEDUPE_MS = 60 * 60 * 1000;
 
@@ -73,6 +79,9 @@ function pointMap(sample) {
   return m;
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// ER:LC reports unspawned/in-menu players at exactly (0, 0) - movement
+// to or from that sentinel is a spawn-in, never a jump.
+const isOrigin = (p) => p && p.x === 0 && p.z === 0;
 
 let running = false;
 async function pollTeleportWatch(client) {
@@ -95,28 +104,36 @@ async function pollTeleportWatch(client) {
 }
 
 async function checkGuild(client, guild) {
-  const samples = await MapSample.find({ guildId: guild.id }).sort({ at: -1 }).limit(3).lean().catch(() => []);
-  if (!samples || samples.length < 2) return;
-  const [cur, prev, prev2] = samples;
-  const gapMs = new Date(cur.at).getTime() - new Date(prev.at).getTime();
-  if (!gapMs || gapMs > 3 * 60 * 1000) return; // stale samples - not a sweepable window
-  const curMap = pointMap(cur);
-  const prevMap = pointMap(prev);
-  const prev2Map = prev2 ? pointMap(prev2) : null;
+  // Four newest samples: [newest, landed, before, beforeBefore]. The
+  // jump interval (before → landed) is evaluated once it has a sample
+  // on each side, so stillness before AND after can both be checked.
+  const samples = await MapSample.find({ guildId: guild.id }).sort({ at: -1 }).limit(4).lean().catch(() => []);
+  if (!samples || samples.length < 4) return;
+  const [newest, landed, before, beforeBefore] = samples;
+  const t = (s) => new Date(s.at).getTime();
+  const gapJumpMs = t(landed) - t(before);
+  const gaps = [t(newest) - t(landed), gapJumpMs, t(before) - t(beforeBefore)];
+  if (gaps.some((g) => !g || g <= 0 || g > 3 * 60 * 1000)) return; // stale/broken window - stillness evidence unreliable
+  const minJump = MIN_JUMP * Math.max(1, gapJumpMs / 60000); // longer gaps legitimately cover more ground
+  const newestMap = pointMap(newest);
+  const landedMap = pointMap(landed);
+  const beforeMap = pointMap(before);
+  const beforeBeforeMap = pointMap(beforeBefore);
 
   const candidates = [];
-  for (const [nameKey, p] of curMap.entries()) {
-    const pp = prevMap.get(nameKey);
-    if (!pp) continue;
-    const jump = dist(pp, p);
-    if (jump < MIN_JUMP) continue;
-    let prevDist = null;
-    if (prev2Map) {
-      const p2 = prev2Map.get(nameKey);
-      if (p2) prevDist = dist(p2, pp);
-    }
-    if (prevDist !== null && prevDist > PREV_MAX) continue; // was already moving fast - plausibly driving
-    candidates.push({ name: p.n, from: pp, to: p, jump: Math.round(jump), prevDist: prevDist !== null ? Math.round(prevDist) : null });
+  for (const [nameKey, p1] of landedMap.entries()) {
+    const p0 = newestMap.get(nameKey);
+    const p2 = beforeMap.get(nameKey);
+    const p3 = beforeBeforeMap.get(nameKey);
+    if (!p0 || !p2 || !p3) continue; // must be present throughout - spawn-ins/leavers are never flagged
+    if (isOrigin(p1) || isOrigin(p2)) continue; // jump to/from the unspawned (0,0) sentinel
+    const jump = dist(p2, p1);
+    if (jump < minJump) continue;
+    const beforeDist = dist(p3, p2);
+    if (beforeDist > PREV_MAX) continue; // was already moving - plausibly driving/flying
+    const afterDist = dist(p1, p0);
+    if (afterDist > PREV_MAX) continue; // kept moving after - fast travel, not a teleport landing
+    candidates.push({ name: p1.n, from: p2, to: p1, jump: Math.round(jump), prevDist: Math.round(beforeDist), afterDist: Math.round(afterDist) });
   }
   if (!candidates.length) return;
   candidates.sort((a, b) => b.jump - a.jump);
@@ -138,8 +155,8 @@ async function checkGuild(client, guild) {
       createdAt: { $gte: new Date(Date.now() - 7 * 86400000) },
     }).catch(() => 0);
     const suggestedPunishment = repeatWindowCount >= 2 ? 'Ban' : repeatWindowCount === 1 ? 'Kick' : 'Warn';
-    const gapMin = Math.max(1, Math.round(gapMs / 60000));
-    const reason = `Moved ${c.jump} units in ~${gapMin} min${c.prevDist !== null ? ` after moving only ${c.prevDist} units the previous interval` : ''} (from x ${Math.round(c.from.x)}, z ${Math.round(c.from.z)} to x ${Math.round(c.to.x)}, z ${Math.round(c.to.z)}). Possible teleport/exploit - review the movement trail before acting.`;
+    const gapMin = Math.max(1, Math.round(gapJumpMs / 60000));
+    const reason = `Moved ${c.jump} units in ~${gapMin} min after moving only ${c.prevDist} units the minute before and ${c.afterDist} units the minute after (from x ${Math.round(c.from.x)}, z ${Math.round(c.from.z)} to x ${Math.round(c.to.x)}, z ${Math.round(c.to.z)}). Possible teleport/exploit - review the movement trail before acting.`;
     let alert;
     try {
       alert = await WatchdogAlert.create({
@@ -151,7 +168,7 @@ async function checkGuild(client, guild) {
         recentKills: [],
         suggestedPunishment,
         repeatWindowCount,
-        avatarEvidence: { kind: 'teleport', jump: c.jump, prevDist: c.prevDist, from: { x: Math.round(c.from.x), z: Math.round(c.from.z) }, to: { x: Math.round(c.to.x), z: Math.round(c.to.z) }, sampledAt: cur.at },
+        avatarEvidence: { kind: 'teleport', jump: c.jump, prevDist: c.prevDist, afterDist: c.afterDist, from: { x: Math.round(c.from.x), z: Math.round(c.from.z) }, to: { x: Math.round(c.to.x), z: Math.round(c.to.z) }, sampledAt: landed.at },
       });
     } catch (err) {
       console.error(`[TeleportWatch] ${guild.name}: alert create failed for ${c.name}:`, err.message);
