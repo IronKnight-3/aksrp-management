@@ -29,7 +29,14 @@ async function resolveWatchdogChannel(client, guild) {
   channelId = channelId || process.env.WATCHDOG_CHANNEL_ID || DEFAULT_WATCHDOG_CHANNEL_ID;
   const channel = await guild.channels.fetch(channelId).catch(() => null)
     || await client.channels.fetch(channelId).catch(() => null);
-  return channel;
+  if (channel) return channel;
+  // Name fallback (same as utils/watchdog.js): a stale/default ID
+  // must not silently eat idle-duty flags.
+  try {
+    const all = await guild.channels.fetch().catch(() => null);
+    const coll = all || guild.channels.cache;
+    return [...coll.values()].find((c) => c && typeof c.isTextBased === 'function' && c.isTextBased() && /watchdog/i.test(c.name || '')) || null;
+  } catch { return null; }
 }
 
 async function playerUsername(robloxId) {

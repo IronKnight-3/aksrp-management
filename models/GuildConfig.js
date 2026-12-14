@@ -69,7 +69,8 @@ const guildConfigSchema = new mongoose.Schema({
     inviteLog:           { type: String, default: null },
     channelLog:          { type: String, default: null }, // channel create/update/delete
     roleLog:             { type: String, default: null }, // role create/update/delete, member role add/remove
-    banRequestChannel:   { type: String, default: null }  // where /ban-request submissions get posted for review
+    banRequestChannel:   { type: String, default: null },  // where /ban-request submissions get posted for review
+    watchdogChannelId:   { type: String, default: null }  // watchdog alerts channel (Administration → Discord; null = env/default/name fallback)
   },
 
   updatedAt: { type: Date, default: Date.now },

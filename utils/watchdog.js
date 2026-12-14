@@ -37,6 +37,7 @@ const erlcPunishments = require('./erlcPunishments');
 //     loudly if the channel can't be fetched.
 
 const DEFAULT_WATCHDOG_CHANNEL_ID = '1579531681126424676';
+const _wdNameFallbackCache = new Map(); // guildId -> { channelId, at } (name-based fallback, 5 min)
 // Poll cadence: kill logs + avatar/name scans every 20s (the avatar scan
 // itself is TTL-cached per player, so the extra ticks mostly just catch
 // new kills sooner). GUARD: tickRunning prevents overlap pile-ups if a
@@ -215,6 +216,29 @@ async function watchdogChannelCandidates(client, guild) {
     const channel = await guild.channels.fetch(channelId).catch(() => null)
       || await client.channels.fetch(channelId).catch(() => null);
     if (channel && (typeof channel.isTextBased !== 'function' || channel.isTextBased())) candidates.push({ channel, channelId });
+  }
+  // Name fallback: if every configured/default ID is unusable (stale
+  // ID, deleted channel, missing bot permission), find the guild's
+  // watchdog channel by name so alerts still land somewhere sane
+  // instead of only in the database. Cached 5 min per guild.
+  if (!candidates.some((c) => botCanPost(c.channel, guild))) {
+    try {
+      const cached = _wdNameFallbackCache.get(guild.id);
+      if (cached && Date.now() - cached.at < 5 * 60 * 1000) {
+        const ch = await guild.channels.fetch(cached.channelId).catch(() => null) || await client.channels.fetch(cached.channelId).catch(() => null);
+        if (ch) candidates.push({ channel: ch, channelId: cached.channelId });
+      } else {
+        const all = await guild.channels.fetch().catch(() => null);
+        const coll = all || guild.channels.cache;
+        const byName = [...coll.values()].filter((c) => c && typeof c.isTextBased === 'function' && c.isTextBased() && /watchdog/i.test(c.name || ''));
+        byName.sort((a, b) => (botCanPost(b, guild) ? 1 : 0) - (botCanPost(a, guild) ? 1 : 0));
+        for (const channel of byName) {
+          if (candidates.some((c) => c.channelId === channel.id)) continue;
+          candidates.push({ channel, channelId: channel.id });
+          if (botCanPost(channel, guild)) { _wdNameFallbackCache.set(guild.id, { channelId: channel.id, at: Date.now() }); break; }
+        }
+      }
+    } catch { /* name fallback is best-effort */ }
   }
   return { candidates, configuredId, firstId: ids[0] || DEFAULT_WATCHDOG_CHANNEL_ID };
 }

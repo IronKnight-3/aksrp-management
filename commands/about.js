@@ -102,7 +102,7 @@ module.exports = {
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
-          `-# The owner and Web Developers are listed by name only - this command never pings anyone.\n-# Requested <t:${nowUnix}:R>`
+          `-# Requested <t:${nowUnix}:R>`
         )
       );
 
