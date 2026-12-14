@@ -353,8 +353,12 @@ async function robloxFullBodyUrl(userId) {
       url = d?.data?.find?.((it) => String(it.targetId) === id)?.imageUrl || null;
     }
   } catch { /* no thumbnail */ }
-  _fullBodyCache.set(id, { url, at: Date.now() });
-  if (_fullBodyCache.size > 500) _fullBodyCache.clear();
+  // Only cache successes: a Pending/no-image thumbnail must not block
+  // the vision check for the next 10 minutes.
+  if (url) {
+    _fullBodyCache.set(id, { url, at: Date.now() });
+    if (_fullBodyCache.size > 500) _fullBodyCache.clear();
+  }
   return url;
 }
 
@@ -422,10 +426,11 @@ function suspiciousNameHit(names) {
 // Matching is token-based (camelCase split + leetspeak-normalized), NOT
 // raw substring - otherwise legit items false-flag ("grape" contains
 // "rape", "document" contains "cum", "ponytail" contains "tail").
-const AVATAR_ANIMALS = new Set(['cat', 'dog', 'bunny', 'rabbit', 'fox', 'wolf', 'bear', 'mouse', 'rat', 'hamster', 'squirrel', 'deer', 'moose', 'goat', 'sheep', 'cow', 'pig', 'horse', 'shark', 'dinosaur', 'dino', 'dragon', 'lion', 'tiger', 'leopard', 'cheetah', 'monkey', 'gorilla', 'ape', 'frog', 'toad', 'chicken', 'duck', 'duckling', 'kitty', 'kitten', 'puppy', 'chick', 'owl', 'bird', 'eagle', 'panda', 'koala', 'raccoon', 'skunk', 'otter', 'beaver', 'hedgehog', 'bat', 'spider', 'snake', 'lizard', 'turtle', 'fish', 'octopus', 'squid']);
+const AVATAR_ANIMALS = new Set(['cat', 'dog', 'bunny', 'rabbit', 'fox', 'wolf', 'bear', 'mouse', 'rat', 'hamster', 'squirrel', 'deer', 'moose', 'goat', 'sheep', 'cow', 'pig', 'horse', 'shark', 'dinosaur', 'dino', 'dragon', 'lion', 'tiger', 'leopard', 'cheetah', 'monkey', 'gorilla', 'ape', 'frog', 'toad', 'chicken', 'duck', 'duckling', 'kitty', 'kitten', 'puppy', 'chick', 'owl', 'bird', 'eagle', 'panda', 'koala', 'raccoon', 'skunk', 'otter', 'beaver', 'hedgehog', 'bat', 'spider', 'snake', 'lizard', 'turtle', 'fish', 'octopus', 'squid', 'starfish']);
 function avatarTokens(s) {
   const leet = { '0': 'o', '1': 'i', '2': 'z', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g', '@': 'a', '$': 's' };
   return String(s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // tête -> tete (foreign asset names still tokenize)
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .toLowerCase()
@@ -436,6 +441,11 @@ function avatarTokens(s) {
 // Scoped to head/face-type items only (a grotesque/meme face worn AS
 // the head), so innocent names elsewhere ("Ugly Sweater" shirt) pass.
 const HEAD_ONLY_BAD_TOKENS = new Set(['ugly', 'weird', 'derpy', 'goofy', 'meme', 'troll', 'rage', 'wojak', 'creepy', 'creepypasta', 'horror', 'scary', 'spooky', 'eerie', 'grotesque', 'distorted', 'deformed', 'scream', 'screaming', 'nightmare', 'ghoul', 'mutant', 'haunted', 'jumpscare', 'terrifying', 'uncanny', 'disturbing']);
+// Cartoon/mascot characters worn as full-body morphs or heads
+// ("happy patrick - Torse", a SpongeBob DynamicHead...). Scoped in
+// the matcher to body-part/head/hat types or costume-like names, so
+// cartoon PRINTS on shirts/pants/backpacks never flag.
+const MASCOT_CHARACTER_TOKENS = new Set(['patrick', 'spongebob', 'sponge', 'squidward', 'mickey', 'minnie', 'goofy', 'donald', 'daisy', 'pluto', 'sonic', 'pikachu', 'mario', 'luigi', 'peach', 'yoshi', 'kirby', 'stitch', 'pooh', 'piglet', 'tigger', 'eeyore', 'kermit', 'elmo', 'scooby', 'krusty', 'bart', 'homer', 'marge', 'lisa', 'maggie', 'simpsons', 'minion', 'minions', 'shrek', 'fiona', 'donkey']);
 function avatarNameMatchesBlocklist(name, terms, assetType = '') {
   const tokens = avatarTokens(name);
   if (!tokens.length) return false;
@@ -466,6 +476,12 @@ function avatarNameMatchesBlocklist(name, terms, assetType = '') {
   const featurePresent = tokens.some((t) => ['head', 'face', 'mask', 'ears', 'ear', 'tail', 'onesie', 'costume', 'hood', 'headband', 'beak'].includes(t));
   if (animalPresent && featurePresent) return true;
   if (animalPresent && (isHeadType || typeKey === 'hat')) return true;
+  // Cartoon/mascot character worn as a body part/head (full-body
+  // morphs like "happy patrick - Torso") or in a costume-named item.
+  // Prints on clothing (shirt/pants/backpack accessory types) pass.
+  const isBodyPartType = isHeadType || typeKey === 'hat' || ['torso', 'leftarm', 'rightarm', 'leftleg', 'rightleg'].includes(typeKey);
+  if (tokens.some((t) => MASCOT_CHARACTER_TOKENS.has(t)) && (isBodyPartType || tokens.some((t) => ['costume', 'morph', 'mascot', 'onesie', 'full'].includes(t)))) return true;
+  if (tokens.includes('mascot') && (isBodyPartType || tokens.includes('costume') || tokens.includes('morph'))) return true;
   for (let i = 0; i < tokens.length; i++) {
     if (tokens[i] === 'tail' && tokens[i - 1] !== 'pony' && tokens[i - 1] !== 'pigtail') return true;
   }
@@ -574,7 +590,7 @@ async function analyzeAvatarWithVision(username, imageUrl) {
   const parsed = await analyzeImageWithVision({
     logTag: 'avatar-vision',
     imageUrl,
-    systemPrompt: 'You moderate a Roblox ER:LC realistic roleplay server and are shown a full-body Roblox avatar render of a player. Flag it if it is clearly inappropriate or unrealistic for a serious roleplay server: sexualized or nude-looking body/shirt/pants designs; explicit or offensive text or symbols on the avatar or clothing; gore; hate or extremist symbols; obscene imagery; a non-human, animal, mascot, cartoon-object or creature head or face replacing a normal human head (for example an animal, duck, robot or monster head); a grotesque, horror, screaming or distorted meme face, head or body (unnaturally stretched or deformed features, creepy horror face, gaping mouth, bulging eyes) instead of a normal human face; or non-human body parts such as animal ears or tail, claws, hooves or a snout. Normal human faces, hair, hats, uniforms and realistic outfits are FINE even if plain or unfashionable, and a cartoon logo or print on a shirt, pants or backpack is FINE by itself. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.',
+    systemPrompt: 'You moderate a Roblox ER:LC realistic roleplay server and are shown a full-body Roblox avatar render of a player. Flag it if it is clearly inappropriate or unrealistic for a serious roleplay server: sexualized or nude-looking body/shirt/pants designs; explicit or offensive text or symbols on the avatar or clothing; gore; hate or extremist symbols; obscene imagery; a non-human, animal, mascot, cartoon-object or creature head or face replacing a normal human head (for example an animal, duck, robot or monster head); a grotesque, horror, screaming or distorted meme face, head or body (unnaturally stretched or deformed features, creepy horror face, gaping mouth, bulging eyes) instead of a normal human face; or non-human body parts such as animal ears or tail, claws, hooves or a snout; or a cartoon mascot character worn as the body or head (for example a Patrick Star, SpongeBob, Mickey Mouse or Sonic style full-body costume with creature eyes, mouth or skin) - popular cartoon characters are still inappropriate here. Normal human faces, hair, hats, uniforms and realistic outfits are FINE even if plain or unfashionable, and a cartoon logo or print on a shirt, pants or backpack is FINE by itself. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.',
     userText: `Avatar of Roblox user ${username}. Is it clearly inappropriate per the rules?`,
   });
   return parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
