@@ -180,7 +180,7 @@ function buildTicketSelectMenu(state = {}) {
       const dis = isDisabled(key);
       return {
         label: dis ? `${type.label} (Disabled)` : type.label,
-        description: dis ? 'Currently disabled - please choose another category.' : type.description,
+        description: dis ? 'This ticket type is currently disabled.' : type.description,
         value: key,
         emoji: parseEmojiTag(type.emoji)
       };
@@ -242,11 +242,6 @@ async function buildPanelContainer(guild) {
   if (systemDisabled) {
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       '### Tickets Disabled\n> The ticket system is currently **disabled**. Please check back later.'
-    ));
-  } else if (disabledTypes.length) {
-    const labels = disabledTypes.map(k => TICKET_TYPES[k]?.label || k).join(', ');
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `> **Currently disabled:** ${labels} - selecting one will let you know it is unavailable.`
     ));
   }
   container.addActionRowComponents(new ActionRowBuilder().addComponents(buildTicketSelectMenu({ disabledTypes, systemDisabled })))

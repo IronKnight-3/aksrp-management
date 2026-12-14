@@ -4,6 +4,7 @@
 // handling; falling off the end continues to the next handler, same as before.
 const { CONTINUE } = require('../dispatch');
 const { MessageFlags, tickets } = require('../../shared');
+const { ContainerBuilder, TextDisplayBuilder } = require('discord.js');
 
 
 module.exports = [
@@ -17,12 +18,22 @@ module.exports = [
           return interaction.reply({ content: 'Unknown ticket type.', flags: MessageFlags.Ephemeral });
         }
 
-        // Bot Control: refuse disabled ticket types instantly (the panel marks them "Disabled").
+        // Bot Control: refuse disabled ticket types instantly with a
+        // ComponentsV2 card (the dropdown itself labels them "(Disabled)").
         try {
           const { getBotControl } = require('../../../utils/botControl');
           const control = await getBotControl(interaction.guild.id).catch(() => null);
-          if (control && Array.isArray(control.disabledTicketTypes) && control.disabledTicketTypes.includes(typeKey)) {
-            return interaction.reply({ content: '<a:xmark:1482372774684000306> This ticket type is currently disabled. Please choose another category.', flags: MessageFlags.Ephemeral });
+          const disabledList = Array.isArray(control?.disabledTicketTypes) ? control.disabledTicketTypes : [];
+          const systemOff = Array.isArray(control?.disabledSystems) && control.disabledSystems.includes('tickets');
+          if (systemOff || disabledList.includes(typeKey)) {
+            const typeLabel = tickets.TICKET_TYPES[typeKey]?.label || typeKey;
+            const body = systemOff
+              ? 'The ticket system is currently **disabled**. Please check back later.'
+              : `The **${typeLabel}** ticket type is currently **disabled**.\nPlease choose another category from the dropdown.`;
+            const container = new ContainerBuilder()
+              .setAccentColor(0xf43f5e)
+              .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### <a:xmark:1482372774684000306> Ticket type unavailable\n${body}`));
+            return interaction.reply({ components: [container], flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
           }
         } catch {}
 
