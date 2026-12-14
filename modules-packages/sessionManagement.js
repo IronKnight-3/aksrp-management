@@ -953,12 +953,16 @@ async function sendStartupAnnouncement(params) {
     bottomBannerUrl: config.startupBottomBannerUrl,
   });
   
-  return await sendAnnouncement({
+  const sent = await sendAnnouncement({
     client: params.client,
     channelId: config.sessionsChannelId,
     container,
     allowEveryone: true,
   });
+  // Session is starting: DM trainees whose training is due (never passed
+  // or past the recert cycle). Fire-and-forget, deduped per day.
+  try { require('../utils/sessionTrainingReminders').runSessionTrainingReminders(params.client, params.guild).catch(() => null); } catch {}
+  return sent;
 }
 
 async function sendThresholdDms(client, guild, voters) {

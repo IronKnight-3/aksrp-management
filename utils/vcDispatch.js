@@ -286,12 +286,15 @@ async function leastBusyUnit(division) {
   return best;
 }
 
-async function handleTranscript(guildId, transcript) {
+async function handleTranscript(guildId, transcript, meta = {}) {
   const session = sessions.get(guildId);
   const m = models();
   if (!session || !m) return;
   const text = String(transcript || '').trim();
   if (!text) return;
+  // Store every heard line for the dashboard's searchable VC transcripts
+  // (Staff page). Best-effort - never blocks dispatch handling.
+  try { require('./vcTranscripts').logVcTranscript({ guildId, channelId: session.channelId, channelName: session.channelName || '', userId: meta.userId || null, kind: 'speech', text }); } catch {}
   const upper = text.toUpperCase();
   const pretty = prettifyHeard(text);
   const found = extractTenCodes(text);
@@ -431,7 +434,7 @@ function attachReceiver(session) {
           if (text) {
             const det = extractTenCodes(text);
             console.log('[VcDispatch] heard:', prettifyHeard(text).slice(0, 160), det.length ? `→ ${det.map((d) => codeLabel(d.code)).join(', ')}` : '(no ten-code matched)');
-            handleTranscript(session.guildId, text).catch(() => null);
+            handleTranscript(session.guildId, text, { userId }).catch(() => null);
           }
         } catch (e) { console.error('[VcDispatch] transcribe failed:', e.message); }
       });
@@ -458,7 +461,7 @@ async function joinVc(guild, channel) {
   const connection = voice.joinVoiceChannel({ channelId: channel.id, guildId: guild.id, adapterCreator: guild.voiceAdapterCreator, selfDeaf: false });
   const player = voice.createAudioPlayer();
   connection.subscribe(player);
-  const session = { guildId: guild.id, channelId: channel.id, connection, player, since: new Date(), timer: null };
+  const session = { guildId: guild.id, channelId: channel.id, channelName: channel.name || '', connection, player, since: new Date(), timer: null };
   sessions.set(guild.id, session);
   session.timer = setInterval(() => pollCalls(session), 4000);
   if (!hasOpus()) console.warn('[VcDispatch] opusscript missing - cannot decode VC audio for ten-codes. Run on the bot host: npm i opusscript mpg123-decoder');

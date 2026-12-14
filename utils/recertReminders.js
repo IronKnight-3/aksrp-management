@@ -81,4 +81,4 @@ async function runRecertReminders(client) {
   }
 }
 
-module.exports = { runRecertReminders };
+module.exports = { runRecertReminders, recertDaysForGuild };

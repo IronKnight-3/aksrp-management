@@ -3,6 +3,12 @@ const { Afk, AiConfig, ContainerBuilder, MessageFlags, MessageStats, StickyMessa
 client.on('messageCreate', async (message) => {
   if (message.author.bot || !message.guild) return;
 
+  // Voice-channel text chat -> searchable VC transcripts on the Staff
+  // page (30-day retention, staff-gated API). Fire-and-forget.
+  if (message.channel?.type === 2 && message.content?.trim()) { // 2 = GuildVoice
+    try { require('../utils/vcTranscripts').logVcTranscript({ guildId: message.guild.id, channelId: message.channel.id, channelName: message.channel.name || '', userId: message.author.id, kind: 'voicechat', text: message.content }); } catch {}
+  }
+
   // ── AI Assistant prefix command: -ask <question> ──────────────────────────
   if (/^-ask(\s|$)/i.test(message.content.trim())) {
     console.log('[-ask] Command triggered.');
