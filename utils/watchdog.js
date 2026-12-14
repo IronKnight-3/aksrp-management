@@ -1,4 +1,4 @@
-const { ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, SeparatorSpacingSize } = require('discord.js');
+const { ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, SeparatorSpacingSize, EmbedBuilder } = require('discord.js');
 const { SectionBuilder, ThumbnailBuilder } = require('@discordjs/builders');
 const mongoose = require('mongoose');
 const WatchdogAlert = require('../models/WatchdogAlert');
@@ -199,9 +199,8 @@ function resolveTarget(aiResult, kills) {
   return { name: name || 'Unknown', id };
 }
 
-async function resolveWatchdogChannel(client, guild) {
+async function watchdogChannelCandidates(client, guild) {
   let configuredId = null;
-
   try {
     const { getGuildConfig } = require('./guildConfig');
     const config = await getGuildConfig(guild.id);
@@ -210,24 +209,74 @@ async function resolveWatchdogChannel(client, guild) {
       || config?.settings?.watchdogChannelId
       || null;
   } catch { /* fall through to env/default */ }
-
-  // Try each candidate in order and use the first fetchable text
-  // channel. Previously a stale configured ID (channel deleted/moved,
-  // or the bot lost access) poisoned every alert - alerts were saved
-  // to the database but never posted to Discord, and the default
-  // channel was never tried.
-  const candidates = [...new Set([configuredId, process.env.WATCHDOG_CHANNEL_ID, DEFAULT_WATCHDOG_CHANNEL_ID].filter(Boolean))];
-  for (const channelId of candidates) {
+  const ids = [...new Set([configuredId, process.env.WATCHDOG_CHANNEL_ID, DEFAULT_WATCHDOG_CHANNEL_ID].filter(Boolean))];
+  const candidates = [];
+  for (const channelId of ids) {
     const channel = await guild.channels.fetch(channelId).catch(() => null)
       || await client.channels.fetch(channelId).catch(() => null);
-    if (channel && (typeof channel.isTextBased !== 'function' || channel.isTextBased())) {
-      if (configuredId && channelId !== configuredId) {
-        console.warn(`[Watchdog] ${guild.name}: configured watchdog channel ${configuredId} could not be fetched - falling back to ${channelId}. Update it in Administration → Discord channels.`);
+    if (channel && (typeof channel.isTextBased !== 'function' || channel.isTextBased())) candidates.push({ channel, channelId });
+  }
+  return { candidates, configuredId, firstId: ids[0] || DEFAULT_WATCHDOG_CHANNEL_ID };
+}
+function botCanPost(channel, guild) {
+  try {
+    const me = guild.members?.me;
+    if (!me || typeof channel.permissionsFor !== 'function') return true; // unknown - try anyway
+    return channel.permissionsFor(me).has(['ViewChannel', 'SendMessages']);
+  } catch { return true; }
+}
+async function resolveWatchdogChannel(client, guild) {
+  // First fetchable candidate the bot can actually POST to wins.
+  // Fetchable-but-no-permission (or stale-config) channels previously
+  // poisoned every alert: the send threw Missing Access, the poster
+  // swallowed it, and alerts only ever reached the database/dashboard.
+  const { candidates, configuredId, firstId } = await watchdogChannelCandidates(client, guild);
+  if (!candidates.length) return { channel: null, channelId: firstId };
+  const chosen = candidates.find((c) => botCanPost(c.channel, guild)) || candidates[0];
+  if (chosen.channelId !== configuredId) {
+    console.warn(`[Watchdog] ${guild.name}: watchdog channel ${configuredId || '(none configured)'} unusable (unfetchable or no bot post permission) - using ${chosen.channelId}. Fix it in Administration \u2192 Discord channels.`);
+  }
+  return chosen;
+}
+// Deliver an alert message with retries: Components V2 first, then a
+// legacy embed fallback (always accepted when the bot can post),
+// across every candidate channel (permission-passing ones first).
+// Failures are logged with the Discord error code so a broken
+// channel/permission is visible in the host console instead of
+// silently eating alerts.
+async function deliverWatchdogMessage(client, guild, container, legacyPayload) {
+  const { candidates, firstId } = await watchdogChannelCandidates(client, guild);
+  if (!candidates.length) {
+    console.error(`[Watchdog] ${guild.name}: no fetchable watchdog channel (tried ${firstId}). Alert saved to the database only.`);
+    return null;
+  }
+  const ordered = [...candidates].sort((a, b) => (botCanPost(b.channel, guild) ? 1 : 0) - (botCanPost(a.channel, guild) ? 1 : 0));
+  let lastErr = null;
+  for (const { channel, channelId } of ordered) {
+    try {
+      const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+      console.log(`[Watchdog] ${guild.name}: alert posted to #${channel.name} (message ${msg.id}).`);
+      return { msg, channel };
+    } catch (err) {
+      lastErr = err;
+      console.error(`[Watchdog] ${guild.name}: alert post to ${channelId} failed (code ${err.code || '?'}): ${err.message}`);
+    }
+    if (legacyPayload) {
+      try {
+        const msg = await channel.send(legacyPayload);
+        console.warn(`[Watchdog] ${guild.name}: alert posted via legacy fallback to #${channel.name} (message ${msg.id}).`);
+        return { msg, channel };
+      } catch (err) {
+        lastErr = err;
+        console.error(`[Watchdog] ${guild.name}: legacy alert post to ${channelId} also failed (code ${err.code || '?'}): ${err.message}`);
       }
-      return { channel, channelId };
     }
   }
-  return { channel: null, channelId: candidates[0] || DEFAULT_WATCHDOG_CHANNEL_ID };
+  console.error(`[Watchdog] ${guild.name}: watchdog alert could not be posted to any candidate channel. Last error (code ${lastErr?.code || '?'}): ${lastErr?.message || 'unknown'} - check the bot role's View/Send permissions on the watchdog channel.`);
+  return null;
+}
+function alertActionRow(guild, alertId) {
+  return new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alertId), evidenceButton(alertId), caseButton(alertId));
 }
 
 // Roblox head-and-shoulders headshot URL for the alert thumbnail.
@@ -627,11 +676,6 @@ function buildWatchdogSelectMenu(guild, alertId) {
 }
 
 async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Avatar', fullBodyUrl, flaggedAssets, repeatWindowCount, suggestedPunishment }) {
-  const { channel, channelId } = await resolveWatchdogChannel(client, guild);
-  if (!channel) {
-    console.error(`[Watchdog] ${guild.name}: could not fetch watchdog channel ${channelId}. Avatar alert ${alert._id} saved to the database only.`);
-    return;
-  }
   const avatarUrl = await robloxHeadshotUrl(alert.targetRobloxId).catch(() => null);
   const headerSection = new SectionBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
@@ -663,14 +707,22 @@ async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Av
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id), caseButton(alert._id)));
+  container.addActionRowComponents(alertActionRow(guild, alert._id));
 
-  const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
-    console.error(`[Watchdog] ${guild.name}: failed to post avatar alert to #${channel.name}:`, err.message);
-    return null;
-  });
-  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); console.log(`[Watchdog] ${guild.name}: avatar alert posted to #${channel.name} (message ${msg.id}).`); }
-  if (msg) await pingOnDutyRole(channel, guild);
+  const legacyEmbed = new EmbedBuilder()
+    .setTitle(`Watchdog Alert - ${title}`.slice(0, 256))
+    .setColor(0xe11d48)
+    .setDescription((`**Target:** [${alert.targetUsername}](https://www.roblox.com/users/${alert.targetRobloxId}/profile) (\`${alert.targetRobloxId}\`)\n> ${alert.aiReason}\n` + (repeatWindowCount > 0
+      ? `**Repeat offender:** alert #${repeatWindowCount + 1} in 7 days - suggested punishment: **${suggestedPunishment}**`
+      : `**Suggested punishment:** ${suggestedPunishment}`)).slice(0, 4000));
+  if (avatarUrl) legacyEmbed.setThumbnail(avatarUrl);
+  if (flaggedAssets && flaggedAssets.length) legacyEmbed.addFields({ name: 'Flagged items', value: flaggedAssets.slice(0, 8).map((a) => `${a.type}: ${a.name} (${a.id})`).join('\n').slice(0, 1024) });
+  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: [alertActionRow(guild, alert._id)], allowedMentions: { parse: [] } });
+  if (delivered) {
+    alert.messageId = delivered.msg.id;
+    await alert.save().catch(() => null);
+    await pingOnDutyRole(delivered.channel, guild);
+  }
 }
 
 async function scanAvatarsForGuild(client, guild) {
@@ -894,11 +946,6 @@ function killLocSuffix(k) {
 }
 
 async function postSavezoneAlert(client, guild, alert, { killsText, kickNote, repeatWindowCount, suggestedPunishment }) {
-  const { channel, channelId } = await resolveWatchdogChannel(client, guild);
-  if (!channel) {
-    console.error(`[Watchdog] ${guild.name}: could not fetch watchdog channel ${channelId}. Savezone alert ${alert._id} saved to the database only.`);
-    return;
-  }
   const avatarUrl = await robloxHeadshotUrl(alert.targetRobloxId).catch(() => null);
   const headerSection = new SectionBuilder()
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
@@ -923,13 +970,21 @@ async function postSavezoneAlert(client, guild, alert, { killsText, kickNote, re
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alert._id), evidenceButton(alert._id), caseButton(alert._id)));
-  const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
-    console.error(`[Watchdog] ${guild.name}: failed to post savezone alert to #${channel.name}:`, err.message);
-    return null;
-  });
-  if (msg) { alert.messageId = msg.id; await alert.save().catch(() => null); console.log(`[Watchdog] ${guild.name}: savezone alert posted to #${channel.name} (message ${msg.id}).`); }
-  if (msg) await pingOnDutyRole(channel, guild);
+  container.addActionRowComponents(alertActionRow(guild, alert._id));
+  const legacyEmbed = new EmbedBuilder()
+    .setTitle('Watchdog Alert - Savezone Kill'.slice(0, 256))
+    .setColor(0xe11d48)
+    .setDescription((`**Target:** [${alert.targetUsername}](https://www.roblox.com/users/${alert.targetRobloxId}/profile) (\`${alert.targetRobloxId}\`)\n> ${alert.aiReason}\n` + (kickNote ? `> ${kickNote}\n` : '') + (repeatWindowCount > 0
+      ? `**Repeat offender:** alert #${repeatWindowCount + 1} in 7 days - suggested punishment: **${suggestedPunishment}**`
+      : `**Suggested punishment:** ${suggestedPunishment}`)).slice(0, 4000))
+    .addFields({ name: 'Savezone kills', value: `\`\`\`\n${String(killsText || '').slice(0, 900)}\n\`\`\``.slice(0, 1024) });
+  if (avatarUrl) legacyEmbed.setThumbnail(avatarUrl);
+  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: [alertActionRow(guild, alert._id)], allowedMentions: { parse: [] } });
+  if (delivered) {
+    alert.messageId = delivered.msg.id;
+    await alert.save().catch(() => null);
+    await pingOnDutyRole(delivered.channel, guild);
+  }
 }
 
 async function processGuild(client, guild) {
@@ -1186,12 +1241,6 @@ async function processGuild(client, guild) {
 
   console.log(`[Watchdog] ${guild.name}: alert created for ${targetName} (${targetId}) - ${flagged.type || 'RDM'}: ${flagged.reason || ''}`);
 
-  const { channel, channelId } = await resolveWatchdogChannel(client, guild);
-  if (!channel) {
-    console.error(`[Watchdog] ${guild.name}: could not fetch watchdog channel ${channelId} (does it exist in this guild, and can the bot post there?). Alert ${alert._id} saved to the database only.`);
-    return;
-  }
-
   // Offender headshot thumbnail beside the header (Section accessory),
   // fetched server-side from Roblox; falls back to a text-only header.
   const avatarUrl = await robloxHeadshotUrl(targetId).catch(() => null);
@@ -1217,7 +1266,6 @@ async function processGuild(client, guild) {
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Recent kills**\n\`\`\`\n${killsText}\n\`\`\``));
 
-  const selectMenu = buildWatchdogSelectMenu(guild, alert._id);
 
   // CC the on-duty role in the alert. The role id comes from the same
   // source shifts use (utils/shifts ON_DUTY_ROLE_ID).
@@ -1231,16 +1279,22 @@ async function processGuild(client, guild) {
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
 
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(selectMenu, evidenceButton(alert._id), caseButton(alert._id)));
+  container.addActionRowComponents(alertActionRow(guild, alert._id));
 
-  const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } }).catch(err => {
-    console.error(`[Watchdog] ${guild.name}: failed to post alert to #${channel.name}:`, err.message);
-    return null;
-  });
+  const legacyEmbed = new EmbedBuilder()
+    .setTitle(`Watchdog Alert - ${flagged.type}`.slice(0, 256))
+    .setColor(0xe11d48)
+    .setDescription((`**Target:** [${targetName}](https://www.roblox.com/users/${targetId}/profile) (\`${targetId}\`)\n> ${flagged.reason}\n` + (repeatWindowCount > 0
+      ? `**Repeat offender:** alert #${repeatWindowCount + 1} in 7 days - suggested punishment: **${suggestedPunishment}**`
+      : `**Suggested punishment:** ${suggestedPunishment}`)).slice(0, 4000))
+    .addFields({ name: 'Recent kills', value: `\`\`\`\n${killsText.slice(0, 900)}\n\`\`\``.slice(0, 1024) });
+  if (avatarUrl) legacyEmbed.setThumbnail(avatarUrl);
+  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: [alertActionRow(guild, alert._id)], allowedMentions: { parse: [] } });
+  const msg = delivered?.msg || null;
+  const channel = delivered?.channel || null;
   if (msg) {
     alert.messageId = msg.id;
     await alert.save().catch(() => null);
-    console.log(`[Watchdog] ${guild.name}: alert posted to #${channel.name} (message ${msg.id}).`);
   }
   if (msg) await pingOnDutyRole(channel, guild);
   // Escalation follow-up: third alert for the same player inside 7 days
