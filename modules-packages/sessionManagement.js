@@ -63,7 +63,7 @@ const config = {
   boostBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   shutdownTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576575036905627779/Arkansas-shutdown.png?ex=6b0d6b6c&is=6b0c19ec&hm=8270478aaf91ae5306ef5ad5de18e7a02d17c7f4caaceecdd22ca557161874a2&', 
   shutdownBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
-  voteTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
+  voteTopBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1582112926150688990/Arkansas_Banner2.png?ex=6b2190fb&is=6b203f7b&hm=10dbdffff9f6ce618a53a2b6718d8e434a1919494ba8e1f6c0c0c29ae4064b58', 
   voteBottomBannerUrl: 'https://cdn.discordapp.com/attachments/1459609025254527205/1576582919118655709/Arkansas-footer.png?ex=6b0d72c3&is=6b0c2143&hm=cb41bdd6a8bfbe281e2c4567ea2fc7b3f039b3630223dda25c86ba5814c9545c', 
   serverName: 'Arkansas State Roleplay', 
   serverOwner: 'Mxvrstan1', 
