@@ -543,6 +543,16 @@ function avatarBlocklistTerms() {
   return env.length ? env : DEFAULT_AVATAR_BLOCKLIST;
 }
 
+// Vision quota guardrails: Groq's free tier caps tokens/day (TPD), and
+// a full avatar scan used to burn it by midday — one vision call per
+// player per scan cycle, same outfit every time. Two brakes: (1) a
+// 429 sets a cooldown until the quota resets instead of retrying (and
+// logging) on every following scan; (2) avatar verdicts are cached
+// per (user, asset set), so an unchanged outfit costs zero tokens on
+// repeat scans. The deterministic name scan always runs regardless.
+let visionCooldownUntil = 0;
+const _visionVerdictCache = new Map();
+
 // Shared Groq vision call: send one image + prompt pair, expect a JSON
 // {flagged, reason} reply. Returns the parsed object, or null when vision
 // is unavailable (no key / HTTP error / unparseable). Never throws.
@@ -555,6 +565,7 @@ async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag
     if (!imageUrl && process.env.GROQ_API_KEY) logThrottled(`${logTag}-noimage`, `[Watchdog] ${logTag}: no image URL to analyse (thumbnail fetch failed).`);
     return null;
   }
+  if (Date.now() < visionCooldownUntil) return null; // quota cooldown: stay silent, deterministic checks still run
   const candidates = [...new Set([process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', 'qwen/qwen3.8-27b'].map((m) => String(m).trim()).filter(Boolean))];
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
@@ -582,6 +593,16 @@ async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag
           logThrottled(`${logTag}-model404`, `[Watchdog] ${logTag}: vision model ${model} unavailable (HTTP 404) \u2014 falling back to ${candidates[i + 1]}. Update GROQ_VISION_MODEL on the bot host.`);
           continue;
         }
+        if (res.status === 429) {
+          const retryAfter = parseInt(res.headers.get('retry-after') || '', 10);
+          const now = Date.now();
+          const midnight = new Date(now); midnight.setUTCHours(24, 0, 0, 0);
+          visionCooldownUntil = (Number.isFinite(retryAfter) && retryAfter > 0)
+            ? now + Math.min(retryAfter, 86400) * 1000
+            : midnight.getTime() + 60000;
+          logThrottled(`${logTag}-429`, `[Watchdog] ${logTag}: Groq rate limit (HTTP 429, daily token quota) - vision paused until ${new Date(visionCooldownUntil).toISOString()}; deterministic avatar checks continue. Quota resets at UTC midnight.`);
+          return null;
+        }
         logThrottled(`${logTag}-http`, `[Watchdog] ${logTag} HTTP ${res.status}: ${body.slice(0, 200)} (check GROQ_VISION_MODEL)`);
         return null;
       }
@@ -596,14 +617,20 @@ async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag
   return null;
 }
 
-async function analyzeAvatarWithVision(username, imageUrl) {
+async function analyzeAvatarWithVision(username, imageUrl, cacheKey = null) {
+  if (cacheKey && _visionVerdictCache.has(cacheKey)) return _visionVerdictCache.get(cacheKey);
   const parsed = await analyzeImageWithVision({
     logTag: 'avatar-vision',
     imageUrl,
     systemPrompt: 'You moderate a Roblox ER:LC realistic roleplay server and are shown a full-body Roblox avatar render of a player. Flag it if it is clearly inappropriate or unrealistic for a serious roleplay server: sexualized or nude-looking body/shirt/pants designs; explicit or offensive text or symbols on the avatar or clothing; gore; hate or extremist symbols; obscene imagery; a non-human, animal, mascot, cartoon-object or creature head or face replacing a normal human head (for example an animal, duck, robot or monster head); a grotesque, horror, screaming or distorted meme face, head or body (unnaturally stretched or deformed features, creepy horror face, gaping mouth, bulging eyes) instead of a normal human face; or non-human body parts such as animal ears or tail, claws, hooves or a snout; or a cartoon mascot character worn as the body or head (for example a Patrick Star, SpongeBob, Mickey Mouse or Sonic style full-body costume with creature eyes, mouth or skin) - popular cartoon characters are still inappropriate here. Normal human faces, hair, hats, uniforms and realistic outfits are FINE even if plain or unfashionable, and a cartoon logo or print on a shirt, pants or backpack is FINE by itself. If inappropriate, reply exactly {"flagged": true, "reason": "short explanation"}. Otherwise reply {"flagged": false}.',
     userText: `Avatar of Roblox user ${username}. Is it clearly inappropriate per the rules?`,
   });
-  return parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
+  const reason = parsed?.flagged ? String(parsed.reason || 'Inappropriate avatar (vision check).') : null;
+  if (cacheKey && parsed) {
+    if (_visionVerdictCache.size > 2000) _visionVerdictCache.clear();
+    _visionVerdictCache.set(cacheKey, reason);
+  }
+  return reason;
 }
 
 // Vision-checks a ban-appeal evidence screenshot: does it support the
@@ -866,7 +893,12 @@ async function scanAvatarsForGuild(client, guild) {
     const assets = await robloxAvatarAssets(id).catch(() => []);
     const flaggedAssets = blocklist.length ? assets.filter((a) => avatarNameMatchesBlocklist(a.name, blocklist, a.type)) : [];
     const fullBodyUrl = await robloxFullBodyUrl(id).catch(() => null);
-    const visionReason = visionOn ? await analyzeAvatarWithVision(name, fullBodyUrl).catch(() => null) : null;
+    // Vision is the token-hungry check: skip it when the deterministic
+    // name scan already flags this avatar (the alert fires either way),
+    // and cache per outfit so repeat scans of an unchanged avatar are
+    // free. No assets fetched -> no cache key (verdict may be stale).
+    const visionCacheKey = assets.length ? `${id}:${assets.map((a) => a.id).sort().join(',')}` : null;
+    const visionReason = (visionOn && !flaggedAssets.length) ? await analyzeAvatarWithVision(name, fullBodyUrl, visionCacheKey).catch(() => null) : null;
     if (!flaggedAssets.length && !visionReason) continue;
 
     const reasonParts = [];
