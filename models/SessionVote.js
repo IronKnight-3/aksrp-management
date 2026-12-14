@@ -16,10 +16,13 @@ const sessionVoteSchema = new mongoose.Schema({
     timestamp: { type: Number },
   }],
   active: { type: Boolean, default: true, index: true },
-  // Custom dashboard configuration (empty = bot defaults).
+  // Role configuration from the dashboard (empty = bot defaults).
+  // The vote embed/title/body themselves are presets in
+  // modules-packages/sessionManagement.js and are not stored here.
   title: { type: String, default: '' },
   body: { type: String, default: '' },
   notificationRoleId: { type: String, default: '' },
+  notificationRoleIds: [{ type: String }],
   createdById: { type: String, default: '' },
   createdByUsername: { type: String, default: '' },
 }, { timestamps: true });
