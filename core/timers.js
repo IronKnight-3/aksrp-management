@@ -647,5 +647,3 @@ setInterval(async () => {
   }
 }, 30000);
 
-// ── ER:LC incident watch (unexpected session drop / recovery alerts) ──
-try { require('../utils/erlcIncidentWatch').start(); } catch (e) { console.error('[ErlcIncidentWatch] failed to start:', e.message); }

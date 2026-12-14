@@ -17,6 +17,7 @@ const {
   TextDisplayBuilder,
 } = require('discord.js');
 const mongoose = require('mongoose');
+const SessionVote = require('../models/SessionVote');
 const { buildJoinUrl } = require('../utils/erlc');
 const shifts = require('../utils/shifts'); // <-- ADDED
 const { resolveBannerUrl } = require('../utils/bannerUrls');
@@ -48,7 +49,7 @@ const config = {
   weekdayTimestamp: '1782406800', 
   weekendTimestamp: '1782396000', 
   updateIntervalMs: 60_000, 
-  storageMode: process.env.SESSION_STORAGE_MODE || 'json', 
+  storageMode: process.env.SESSION_STORAGE_MODE || 'mongo', 
   jsonFilePath: 'session-management.json', 
   mongoCollectionName: 'session_management', 
   voteCooldownMs: 5_000, 
@@ -611,9 +612,9 @@ function buildAnnouncementContainer(params) {
   return container;
 }
 
-function buildVoteContainer(sessionId, count, requiredVotes) {
-  const body = renderTemplate(config.voteBodyTemplate, {
-    notification_role_id: config.notificationRoleId,
+function buildVoteContainer(sessionId, count, requiredVotes, overrides = {}) {
+  const body = renderTemplate(overrides.body || config.voteBodyTemplate, {
+    notification_role_id: overrides.notificationRoleId || config.notificationRoleId,
     required_votes: requiredVotes,
   });
 
@@ -626,7 +627,7 @@ function buildVoteContainer(sessionId, count, requiredVotes) {
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
   }
   
-  addOptionalTextDisplay(container, config.voteTitle);
+  addOptionalTextDisplay(container, overrides.title || config.voteTitle);
   addOptionalTextDisplay(container, body);
 
   container
@@ -765,38 +766,45 @@ async function setPanelStatusOverride(guildId, statusOverride) {
   return true;
 }
 
+async function getVoteDoc(guildId, sessionId) {
+  return SessionVote.findOne({ guildId: String(guildId), sessionId: String(sessionId) }).lean().catch(() => null);
+}
+
 async function getActiveVote(guildId) {
-  return await store.getActiveVote(guildId);
+  return SessionVote.findOne({ guildId: String(guildId), active: true }).sort({ createdAt: -1 }).lean().catch(() => null);
 }
 
 async function getLatestVote(guildId) {
-  return await store.getLatestVote(guildId);
+  return SessionVote.findOne({ guildId: String(guildId) }).sort({ createdAt: -1 }).lean().catch(() => null);
 }
 
 async function createVoteDoc(params) {
-  const now = Date.now();
-  const doc = {
-    _id: buildVoteDocId(params.guildId, params.sessionId),
-    type: 'vote',
-    guildId: params.guildId,
-    sessionId: params.sessionId,
-    channelId: params.channelId,
-    messageId: params.messageId,
+  const doc = await SessionVote.create({
+    guildId: String(params.guildId),
+    sessionId: String(params.sessionId),
+    channelId: params.channelId || '',
+    messageId: params.messageId || '',
     requiredVotes: params.requiredVotes,
     voters: [],
     active: true,
-    createdAt: now,
-    updatedAt: now,
-  };
-  return await store.createVote(doc);
+    title: params.title || '',
+    body: params.body || '',
+    notificationRoleId: params.notificationRoleId || '',
+    createdById: params.createdById || '',
+    createdByUsername: params.createdByUsername || '',
+  }).catch(() => null);
+  return doc ? doc.toObject() : null;
 }
 
 async function updateVoteDoc(params) {
-  await store.updateVote(params.guildId, params.sessionId, params.update);
+  await SessionVote.updateOne(
+    { guildId: String(params.guildId), sessionId: String(params.sessionId) },
+    { $set: { ...params.update, updatedAt: new Date() } },
+  ).catch(() => null);
 }
 
 async function deleteVoteDoc(guildId, sessionId) {
-  await store.deleteVote(guildId, sessionId);
+  await SessionVote.deleteOne({ guildId: String(guildId), sessionId: String(sessionId) }).catch(() => null);
 }
 
 async function updatePanelMessage(client, guild, logger, statusOverride = undefined) {
@@ -898,7 +906,7 @@ async function closeActiveVote(client, guildId) {
   const vote = await getActiveVote(guildId);
   if (!vote) return null;
   await deleteVoteMessage(client, vote);
-  await deleteVoteDoc(guildId, vote.sessionId);
+  await updateVoteDoc({ guildId, sessionId: vote.sessionId, update: { active: false } });
   return vote;
 }
 
@@ -1011,7 +1019,7 @@ async function handleVoteButton(interaction, client) {
   if (!interaction.inGuild() || !interaction.guild) return false;
   
   const sessionId = interaction.customId.slice(VOTE_BUTTON_PREFIX.length);
-  const vote = await store.getVote(interaction.guild.id, sessionId);
+  const vote = await getVoteDoc(interaction.guild.id, sessionId);
   
   if (!vote) {
     await interaction.reply({ content: 'This session vote is no longer active.', flags: 64 }).catch(() => null);
@@ -1063,12 +1071,13 @@ async function handleVoteButton(interaction, client) {
   const message = channel ? await channel.messages.fetch(vote.messageId).catch(() => null) : null;
   
   if (message) {
+    const voteOverrides = { title: vote.title || '', body: vote.body || '', notificationRoleId: vote.notificationRoleId || '' };
     const voteComponents = await sanitizeBannerComponents([
-      buildVoteContainer(sessionId, nextVoters.length, requiredVotes),
+      buildVoteContainer(sessionId, nextVoters.length, requiredVotes, voteOverrides),
     ], interaction.guild).catch(() => null);
     await message
       .edit({
-        components: voteComponents || [buildVoteContainer(sessionId, nextVoters.length, requiredVotes)],
+        components: voteComponents || [buildVoteContainer(sessionId, nextVoters.length, requiredVotes, voteOverrides)],
         flags: MessageFlags.IsComponentsV2,
       })
       .catch(() => null);
@@ -1090,7 +1099,7 @@ async function handleVoteButton(interaction, client) {
     
     await sendThresholdDms(client, interaction.guild, nextVoters).catch(() => null);
     if (message) await message.delete().catch(() => null);
-    await deleteVoteDoc(interaction.guild.id, sessionId);
+    await updateVoteDoc({ guildId: interaction.guild.id, sessionId, update: { active: false } });
     await setPanelStatusOverride(interaction.guild.id, 'online').catch(() => null);
     await refreshOrCreatePanel(client, interaction.guild, { warn: () => {}, info: () => {} }, 'online').catch(() => null);
   }
@@ -1103,7 +1112,7 @@ async function handleViewVotersButton(interaction) {
   if (!interaction.inGuild() || !interaction.guild) return false;
   
   const sessionId = interaction.customId.slice(VIEW_VOTERS_BUTTON_PREFIX.length);
-  const vote = await store.getVote(interaction.guild.id, sessionId);
+  const vote = await getVoteDoc(interaction.guild.id, sessionId);
   
   if (!vote) {
     await interaction.reply({ content: 'This session vote is no longer active.', flags: 64 }).catch(() => null);
@@ -1255,6 +1264,8 @@ async function handleVoteCommand(interaction, ctx) {
     channelId: sent.channel.id,
     messageId: sent.id,
     requiredVotes,
+    createdById: interaction.user.id,
+    createdByUsername: interaction.user.username,
   });
   
   await interaction
@@ -1281,8 +1292,7 @@ const moduleDef = {
     // a missing env key must not disable the whole module (that also
     // stops /session from registering entirely).
     if (config.storageMode === 'mongo' && mongoose.connection.readyState !== 1) {
-      ctx.logger.warn('Session management disabled: storageMode is "mongo" but Mongoose is not connected yet.');
-      return false;
+      ctx.logger.warn('Session management: MongoDB not connected yet - storage initialises on first sync once connected.');
     }
     if (config.storageMode !== 'json' && config.storageMode !== 'mongo') {
       ctx.logger.warn('Session management disabled: storageMode must be "json" or "mongo".');
