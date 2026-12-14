@@ -807,6 +807,31 @@ async function deleteVoteDoc(guildId, sessionId) {
   await SessionVote.deleteOne({ guildId: String(guildId), sessionId: String(sessionId) }).catch(() => null);
 }
 
+// Dashboard-created session votes land in the SessionVote collection
+// with no messageId; the panel only EDITS its container to show the
+// vote, and edits never ping. So when the tick discovers an active
+// vote that was never announced, send a FRESH vote message (same
+// payload as the /session-vote slash path) so the role + @here ping
+// actually fires, then record its messageId like the slash path does.
+async function announceActiveVoteIfNeeded(client, guild) {
+  try {
+    const vote = await getActiveVote(guild.id);
+    if (!vote || vote.messageId) return;
+    const channel = await fetchChannel(client, config.sessionsChannelId);
+    if (!channel || !(channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)) return;
+    const count = Array.isArray(vote.voters) ? vote.voters.length : 0;
+    const sent = await sendV2Message(channel, {
+      components: [buildVoteContainer(vote.sessionId, count, vote.requiredVotes || 1)],
+      allowedMentions: {
+        roles: config.notificationRoleId ? [config.notificationRoleId] : [],
+        parse: ['everyone'],
+      },
+    });
+    if (!sent) return;
+    await updateVoteDoc(vote.sessionId, { messageId: sent.id, channelId: sent.channel.id }).catch(() => null);
+  } catch {}
+}
+
 async function updatePanelMessage(client, guild, logger, statusOverride = undefined) {
   const record = await getPanelRecord(guild.id);
   if (!record?.messageId || !record?.channelId) return false;
@@ -838,6 +863,7 @@ async function updatePanelMessage(client, guild, logger, statusOverride = undefi
       flags: MessageFlags.IsComponentsV2,
     })
     .catch((err) => logger.warn(`Failed updating session panel: ${err?.message || String(err)}`));
+  await announceActiveVoteIfNeeded(client, guild);
   return true;
 }
 
@@ -866,6 +892,7 @@ async function createOrReplacePanel(client, guild, logger, statusOverride = unde
   if (!sent) throw new Error('Failed to send the live panel.');
   await savePanelRecord(guild.id, sent.channel.id, sent.id, { statusOverride: resolvedStatusOverride });
   logger.info(`Created session panel in ${sent.channel.id}.`);
+  await announceActiveVoteIfNeeded(client, guild).catch(() => null);
   cleanupOrphanPanels(channel, sent.id, logger).catch(() => {});
   return sent;
 }

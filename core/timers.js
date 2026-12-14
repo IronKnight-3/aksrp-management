@@ -359,6 +359,11 @@ setInterval(async () => {
     const guild = await client.guilds.fetch(process.env.GUILD_ID).catch(() => null);
     if (!guild) return;
 
+    // Mondays (UTC) only: without this gate, any restart-catchup tick
+    // on any weekday immediately posted summaries for unlogged weeks,
+    // which looked random/duplicated (e.g. Sunday + Monday posts).
+    if (new Date().getUTCDay() !== 1) return;
+
     await retryUnpostedAutomaticTerminationRequests(guild).catch(err => {
       console.error('[Shift Quota] Could not retry pending termination approval requests:', err);
     });
@@ -385,8 +390,13 @@ setInterval(async () => {
       const prevWeekEnd = weekStart;
       const weekKey = shifts.getWeekKey(prevWeekStart);
 
-      const alreadyPosted = await ShiftWeekLog.findOne({ guildId: guild.id, weekKey });
-      if (alreadyPosted) break; // caught up - nothing older is missing either, by induction
+      // Claim the week BEFORE posting (unique index on guildId+weekKey):
+      // a restart or second instance ticking at the same moment hits
+      // duplicate-key and skips, instead of double-posting the summary
+      // and re-sending every personal digest DM.
+      let claimedLog = null;
+      try { claimedLog = await ShiftWeekLog.create({ guildId: guild.id, weekKey }); }
+      catch (e) { if (e.code === 11000) break; throw e; } // caught up - nothing older is missing either
 
       await guild.members.fetch();
       const eligibleMembers = new Map();
@@ -447,7 +457,11 @@ setInterval(async () => {
           ));
 
         await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } })
-          .catch(err => console.error('Failed to post weekly shift quota summary:', err));
+          .catch(async (err) => {
+            console.error('Failed to post weekly shift quota summary:', err);
+            // Release the claim so the next Monday tick retries the post.
+            if (claimedLog) await ShiftWeekLog.deleteOne({ _id: claimedLog._id }).catch(() => null);
+          });
       }
 
       // Personal weekly quota digest DM - current week only (backfilled
@@ -472,11 +486,7 @@ setInterval(async () => {
         }
       }
 
-      await ShiftWeekLog.create({ guildId: guild.id, weekKey }).catch(err => {
-        // If this fails we might re-post on the next tick - logged loudly
-        // on purpose rather than silently retrying forever.
-        console.error(`Failed to record ShiftWeekLog for ${weekKey} - may re-post next tick:`, err);
-      });
+      // ShiftWeekLog claim was recorded before posting (loop head).
 
       weeksProcessed.push({ weekKey, memberResults });
       weekStart = prevWeekStart; // step back another week to check for older gaps
