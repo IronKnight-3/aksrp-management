@@ -295,7 +295,7 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
     if (!authorized) {
       console.log(`[ERLC] Unauthorized ban logging blocked - ${loggedByUsername}:${loggedById} is not linked to an account with ban-logging permission.`);
 
-      await erlc.sendCommand(guild.id, `:pm ${loggedByUsername} You do not have permission to log bans. This ban was not recorded in the punishment system - notify an approver.`).catch(() => null);
+      await erlc.sendCommand(guild.id, `:pm ${loggedByUsername} Staff notice: you need approver permission to log bans, so nothing was recorded. Please ask a High Rank.`).catch(() => null);
       await dmLinkedDiscordAccount(client, loggedById, {
         title: 'Ban Not Logged - Missing Permission',
         body: `You ran \`:ban ${robloxUsername}\` in-game, but only <@&${BOLO_APPROVER_ROLE_ID}> (or an Administrator) can log bans. This was **not** recorded as an official punishment.`
@@ -329,7 +329,7 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
     if (existingPending) {
       console.log(`[ERLC] Duplicate BOLO blocked for ${robloxUsername} - already pending as ${existingPending.punishmentId}`);
 
-      await erlc.sendCommand(guild.id, `:pm ${loggedByUsername} A BOLO for ${robloxUsername} is already pending approval (ID: ${existingPending.punishmentId}).`).catch(() => null);
+      await erlc.sendCommand(guild.id, `:pm ${loggedByUsername} Staff notice: a BOLO for ${robloxUsername} is already awaiting approval. Ref: ${existingPending.punishmentId}.`).catch(() => null);
       await dmLinkedDiscordAccount(client, loggedById, {
         title: 'Duplicate BOLO Blocked',
         body: `A BOLO for **${robloxUsername}** is already pending approval - ID \`${existingPending.punishmentId}\`, submitted by ${existingPending.loggedByUsername}.\n\nYour new submission was not created to avoid duplicate cases.`
@@ -353,7 +353,7 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
       await erlc.sendCommand(guild.id, `:${type} ${robloxUsername} ${safeReason}`);
     } catch (err) {
       await sendInGamePm(guild, loggedByUsername,
-        `The ${type} could not be applied, so no case was created. ${err.message}`);
+        `Staff notice: that ${type} could not be completed in-game, so nothing was recorded.`);
       console.error(`[ERLC] Could not apply logged ${type} to ${robloxUsername}:`, err.message);
       return null;
     }
@@ -376,12 +376,12 @@ async function createPunishment(client, guild, { type, targetRaw, reason, logged
 
   if (type === 'warning') {
     await sendInGamePm(guild, robloxUsername,
-      `You have been warned. Reason: ${reason || 'No reason provided'}. Case ID: ${doc.punishmentId}.`);
+      `Staff notice: a warning was logged for your account. Reason: ${reason || 'No reason provided'}. Please review the server rules.`);
   }
   if (loggedById) {
     const issuerConfirmation = type === 'bolo'
-      ? `Your BOLO for ${robloxUsername} was logged and is pending approval. Case ID: ${doc.punishmentId}.`
-      : `Your ${punishmentTypeLabel(type).toLowerCase()} for ${robloxUsername} was logged. Case ID: ${doc.punishmentId}.`;
+      ? `Logged: BOLO for ${robloxUsername}, awaiting approval. Ref: ${doc.punishmentId}.`
+      : `Logged: ${punishmentTypeLabel(type).toLowerCase()} for ${robloxUsername}. Ref: ${doc.punishmentId}.`;
     await sendInGamePm(guild, loggedByUsername, issuerConfirmation);
   }
 
@@ -401,12 +401,12 @@ async function checkWarningEscalation(client, guild, robloxId, robloxUsername) {
   if (activeWarnings !== WARNING_ESCALATION_THRESHOLD) return;
 
   await sendInGamePm(guild, robloxUsername,
-    'You have reached 3 active warnings. You will now be kicked from the server.');
+    `Staff notice: ${WARNING_ESCALATION_THRESHOLD} warnings are now on your account, so you will be removed from the server.`);
   try {
     await erlc.sendCommand(guild.id, `:kick ${robloxUsername}`);
   } catch (err) {
     console.error(`[ERLC Escalation] Could not kick ${robloxUsername} after three warnings:`, err.message);
-    await sendInGamePm(guild, robloxUsername, 'The automatic kick could not be applied. Please contact staff.');
+    await sendInGamePm(guild, robloxUsername, 'Staff notice: an automatic removal could not be completed. Please contact staff.');
     return;
   }
 
@@ -438,12 +438,12 @@ async function handleRejoinCheck(client, guild, joinEntry) {
   if (alreadyBanned) return;
 
   await sendInGamePm(guild, username,
-    'You rejoined within 30 minutes of a logged kick and will now be banned.');
+    'Staff notice: rejoining shortly after a removal means your access to this server is now revoked.');
   try {
     await erlc.sendCommand(guild.id, `:ban ${username}`);
   } catch (err) {
     console.error(`[ERLC Rejoin Watchdog] Could not ban ${username}:`, err.message);
-    await sendInGamePm(guild, username, 'The automatic ban could not be applied. Please contact staff.');
+    await sendInGamePm(guild, username, 'Staff notice: an automatic access removal could not be completed. Please contact staff.');
     return;
   }
 
@@ -715,7 +715,7 @@ async function approveBolo(client, guild, punishmentId, approverDiscordId) {
   });
   if (stillInGame) {
     await sendInGamePm(guild, doc.robloxUsername,
-      `Your BOLO was approved. You are now banned. Reason: ${doc.reason}`);
+      `Staff notice: a pending report against your account was approved, so your access to this server is now revoked. Reason: ${doc.reason}`);
   }
   try {
     await erlc.sendCommand(guild.id, `:ban ${doc.robloxUsername}`);
