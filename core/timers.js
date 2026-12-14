@@ -113,15 +113,6 @@ try {
   setTimeout(runRecert, 60000);
   setInterval(runRecert, 24 * 3600000);
 } catch {}
-// Weekly staff digest DM: Mondays, quota progress + LOA-ending-soon +
-// pending-appeal count for reviewers. Hourly tick; the util gates on
-// Monday (UTC) and dedupes per member/week, so re-runs are harmless.
-try {
-  const { runWeeklyDigest } = require('../utils/weeklyDigest');
-  const runDigest = () => runWeeklyDigest(client).catch((err) => console.error('[WeeklyDigest]', err.message));
-  setTimeout(runDigest, 120000);
-  setInterval(runDigest, 3600000);
-} catch {}
 // Idle on-duty detection: flags staff clocked in + in-game who have
 // not moved for 10+ minutes to management in the watchdog channel.
 try {
