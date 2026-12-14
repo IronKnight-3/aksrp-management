@@ -303,8 +303,14 @@ async function deliverWatchdogMessage(client, guild, container, legacyPayload) {
   console.error(`[Watchdog] ${guild.name}: watchdog alert could not be posted to any candidate channel. Last error (code ${lastErr?.code || '?'}): ${lastErr?.message || 'unknown'} - check the bot role's View/Send permissions on the watchdog channel.`);
   return null;
 }
-function alertActionRow(guild, alertId) {
-  return new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alertId), evidenceButton(alertId), caseButton(alertId));
+// Two rows, never one: a select menu spans the full row width, so
+// buttons placed beside it exceed the layout width (Discord errors
+// COMPONENT_LAYOUT_WIDTH_EXCEEDED on every component after the select).
+function alertActionRows(guild, alertId) {
+  return [
+    new ActionRowBuilder().addComponents(buildWatchdogSelectMenu(guild, alertId)),
+    new ActionRowBuilder().addComponents(evidenceButton(alertId), caseButton(alertId)),
+  ];
 }
 
 // Roblox head-and-shoulders headshot URL for the alert thumbnail.
@@ -769,7 +775,7 @@ async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Av
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
-  container.addActionRowComponents(alertActionRow(guild, alert._id));
+  container.addActionRowComponents(...alertActionRows(guild, alert._id));
 
   const legacyEmbed = new EmbedBuilder()
     .setTitle(`Watchdog Alert - ${title}`.slice(0, 256))
@@ -779,7 +785,7 @@ async function postAvatarAlert(client, guild, alert, { title = 'Inappropriate Av
       : `**Suggested punishment:** ${suggestedPunishment}`)).slice(0, 4000));
   if (avatarUrl) legacyEmbed.setThumbnail(avatarUrl);
   if (flaggedAssets && flaggedAssets.length) legacyEmbed.addFields({ name: 'Flagged items', value: flaggedAssets.slice(0, 8).map((a) => `${a.type}: ${a.name} (${a.id})`).join('\n').slice(0, 1024) });
-  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: [alertActionRow(guild, alert._id)], allowedMentions: { parse: [] } });
+  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: alertActionRows(guild, alert._id), allowedMentions: { parse: [] } });
   if (delivered) {
     alert.messageId = delivered.msg.id;
     await alert.save().catch(() => null);
@@ -1032,7 +1038,7 @@ async function postSavezoneAlert(client, guild, alert, { killsText, kickNote, re
       .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(false))
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
-  container.addActionRowComponents(alertActionRow(guild, alert._id));
+  container.addActionRowComponents(...alertActionRows(guild, alert._id));
   const legacyEmbed = new EmbedBuilder()
     .setTitle('Watchdog Alert - Savezone Kill'.slice(0, 256))
     .setColor(0xe11d48)
@@ -1041,7 +1047,7 @@ async function postSavezoneAlert(client, guild, alert, { killsText, kickNote, re
       : `**Suggested punishment:** ${suggestedPunishment}`)).slice(0, 4000))
     .addFields({ name: 'Savezone kills', value: `\`\`\`\n${String(killsText || '').slice(0, 900)}\n\`\`\``.slice(0, 1024) });
   if (avatarUrl) legacyEmbed.setThumbnail(avatarUrl);
-  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: [alertActionRow(guild, alert._id)], allowedMentions: { parse: [] } });
+  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: alertActionRows(guild, alert._id), allowedMentions: { parse: [] } });
   if (delivered) {
     alert.messageId = delivered.msg.id;
     await alert.save().catch(() => null);
@@ -1341,7 +1347,7 @@ async function processGuild(client, guild) {
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# CC: <@&${onDutyRoleId}>`));
   }
 
-  container.addActionRowComponents(alertActionRow(guild, alert._id));
+  container.addActionRowComponents(...alertActionRows(guild, alert._id));
 
   const legacyEmbed = new EmbedBuilder()
     .setTitle(`Watchdog Alert - ${flagged.type}`.slice(0, 256))
@@ -1351,7 +1357,7 @@ async function processGuild(client, guild) {
       : `**Suggested punishment:** ${suggestedPunishment}`)).slice(0, 4000))
     .addFields({ name: 'Recent kills', value: `\`\`\`\n${killsText.slice(0, 900)}\n\`\`\``.slice(0, 1024) });
   if (avatarUrl) legacyEmbed.setThumbnail(avatarUrl);
-  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: [alertActionRow(guild, alert._id)], allowedMentions: { parse: [] } });
+  const delivered = await deliverWatchdogMessage(client, guild, container, { embeds: [legacyEmbed], components: alertActionRows(guild, alert._id), allowedMentions: { parse: [] } });
   const msg = delivered?.msg || null;
   const channel = delivered?.channel || null;
   if (msg) {
