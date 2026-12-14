@@ -550,29 +550,38 @@ function avatarBlocklistTerms() {
 // logging) on every following scan; (2) avatar verdicts are cached
 // per (user, asset set), so an unchanged outfit costs zero tokens on
 // repeat scans. The deterministic name scan always runs regardless.
-let visionCooldownUntil = 0;
+let groqVisionCooldownUntil = 0;
+let geminiVisionCooldownUntil = 0;
 const _visionVerdictCache = new Map();
 
-// Shared Groq vision call: send one image + prompt pair, expect a JSON
+// Shared vision call: send one image + prompt pair, expect a JSON
 // {flagged, reason} reply. Returns the parsed object, or null when vision
 // is unavailable (no key / HTTP error / unparseable). Never throws.
-// Model: GROQ_VISION_MODEL env, else qwen/qwen3.8-27b. Groq shut down
-// llama-4-scout (Jul 2026) and then qwen3.6-27b (Sep 2026); qwen3.8-27b
-// is the current multimodal successor. A 404 model_not_found falls back
-// to qwen3.8 so a stale env value cannot kill vision permanently.
+// Provider order: Gemini first when GEMINI_API_KEY is set (free tier:
+// GEMINI_VISION_MODEL env, else gemini-3.5-flash-lite at 500 requests/
+// day - about 5x Groq's daily vision budget, and only ~258 tokens per
+// small image), then Groq (GROQ_VISION_MODEL env, else qwen/qwen3.8-27b;
+// llama-4-scout shut down Jul 2026, qwen3.6-27b Sep 2026). Each provider
+// has its own 429 cooldown; a failure on one falls through to the next
+// instead of disabling vision outright.
 async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag = 'vision' }) {
-  if (!process.env.GROQ_API_KEY || !imageUrl) {
-    if (!imageUrl && process.env.GROQ_API_KEY) logThrottled(`${logTag}-noimage`, `[Watchdog] ${logTag}: no image URL to analyse (thumbnail fetch failed).`);
+  const hasGemini = !!process.env.GEMINI_API_KEY;
+  if ((!hasGemini && !process.env.GROQ_API_KEY) || !imageUrl) {
+    if (!imageUrl && (hasGemini || process.env.GROQ_API_KEY)) logThrottled(`${logTag}-noimage`, `[Watchdog] ${logTag}: no image URL to analyse (thumbnail fetch failed).`);
     return null;
   }
-  if (Date.now() < visionCooldownUntil) return null; // quota cooldown: stay silent, deterministic checks still run
-  const candidates = [...new Set([process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', 'qwen/qwen3.8-27b'].map((m) => String(m).trim()).filter(Boolean))];
-  for (let i = 0; i < candidates.length; i++) {
-    const model = candidates[i];
+  // Attempt order: Gemini (free tier, own quota) -> Groq env model ->
+  // Groq default model. Providers on cooldown are skipped silently.
+  const attempts = [];
+  if (hasGemini) attempts.push({ name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKey: process.env.GEMINI_API_KEY, model: String(process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite').trim(), cooldown: () => geminiVisionCooldownUntil, setCooldown: (t) => { geminiVisionCooldownUntil = t; } });
+  if (process.env.GROQ_API_KEY) for (const m of [...new Set([process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', 'qwen/qwen3.8-27b'].map((x) => String(x).trim()).filter(Boolean))]) attempts.push({ name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', apiKey: process.env.GROQ_API_KEY, model: m, cooldown: () => groqVisionCooldownUntil, setCooldown: (t) => { groqVisionCooldownUntil = t; } });
+  for (const attempt of attempts) {
+    if (Date.now() < attempt.cooldown()) continue; // quota cooldown: try next provider, stay silent
+    const model = attempt.model;
     try {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const res = await fetch(`${attempt.baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+        headers: { 'Authorization': `Bearer ${attempt.apiKey}`, 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           model,
@@ -589,29 +598,30 @@ async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag
       });
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        if (res.status === 404 && i < candidates.length - 1) {
-          logThrottled(`${logTag}-model404`, `[Watchdog] ${logTag}: vision model ${model} unavailable (HTTP 404) \u2014 falling back to ${candidates[i + 1]}. Update GROQ_VISION_MODEL on the bot host.`);
+        if (res.status === 404) {
+          logThrottled(`${logTag}-model404`, `[Watchdog] ${logTag}: ${attempt.name} vision model ${model} unavailable (HTTP 404) - trying next provider/model. Check ${attempt.name === 'Gemini' ? 'GEMINI_VISION_MODEL' : 'GROQ_VISION_MODEL'} on the bot host.`);
           continue;
         }
         if (res.status === 429) {
           const retryAfter = parseInt(res.headers.get('retry-after') || '', 10);
           const now = Date.now();
           const midnight = new Date(now); midnight.setUTCHours(24, 0, 0, 0);
-          visionCooldownUntil = (Number.isFinite(retryAfter) && retryAfter > 0)
+          const until = (Number.isFinite(retryAfter) && retryAfter > 0)
             ? now + Math.min(retryAfter, 86400) * 1000
             : midnight.getTime() + 60000;
-          logThrottled(`${logTag}-429`, `[Watchdog] ${logTag}: Groq rate limit (HTTP 429, daily token quota) - vision paused until ${new Date(visionCooldownUntil).toISOString()}; deterministic avatar checks continue. Quota resets at UTC midnight.`);
-          return null;
+          attempt.setCooldown(until);
+          logThrottled(`${logTag}-429`, `[Watchdog] ${logTag}: ${attempt.name} rate limit (HTTP 429) - ${attempt.name} vision paused until ${new Date(until).toISOString()}, falling through to next provider; deterministic avatar checks continue.`);
+          continue;
         }
-        logThrottled(`${logTag}-http`, `[Watchdog] ${logTag} HTTP ${res.status}: ${body.slice(0, 200)} (check GROQ_VISION_MODEL)`);
-        return null;
+        logThrottled(`${logTag}-http`, `[Watchdog] ${logTag}: ${attempt.name} HTTP ${res.status}: ${body.slice(0, 200)} (check ${attempt.name} vision model/key env)`);
+        continue;
       }
       const data = await res.json().catch(() => null);
       const raw = data?.choices?.[0]?.message?.content?.trim() || '';
       return extractJsonObject(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
     } catch (e) {
-      logThrottled(`${logTag}-err`, `[Watchdog] ${logTag} failed: ${e.message}`);
-      return null;
+      logThrottled(`${logTag}-err`, `[Watchdog] ${logTag}: ${attempt.name} vision call failed: ${e.message}`);
+      continue;
     }
   }
   return null;
