@@ -820,13 +820,17 @@ async function announceActiveVoteIfNeeded(client, guild) {
     const channel = await fetchChannel(client, config.sessionsChannelId);
     if (!channel || !(channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)) return;
     const count = Array.isArray(vote.voters) ? vote.voters.length : 0;
+    // Env wins; dashboard-created votes carry the API's ping role on
+    // the doc, so fall back to it if this host's env var is unset.
+    const pingRoleId = config.notificationRoleId || vote.notificationRoleId || '';
     const sent = await sendV2Message(channel, {
-      components: [buildVoteContainer(vote.sessionId, count, vote.requiredVotes || 1)],
+      components: [buildVoteContainer(vote.sessionId, count, vote.requiredVotes || 1, { notificationRoleId: pingRoleId })],
       allowedMentions: {
-        roles: config.notificationRoleId ? [config.notificationRoleId] : [],
+        roles: pingRoleId ? [pingRoleId] : [],
         parse: ['everyone'],
       },
     });
+    console.log(`[Sessions] Announced dashboard vote ${vote.sessionId} in ${channel.id} pinging role ${pingRoleId || '(none resolved)'} + @everyone${pingRoleId ? '' : ' - WARNING: no ping role, only @here will ping'}`);
     if (!sent) return;
     await updateVoteDoc(vote.sessionId, { messageId: sent.id, channelId: sent.channel.id }).catch(() => null);
   } catch {}
@@ -1276,6 +1280,7 @@ async function handleVoteCommand(interaction, ctx) {
   const sessionId = crypto.randomBytes(6).toString('hex');
   const requiredVotes = interaction.options.getInteger('required_voters', true);
   
+  console.log(`[Sessions] Creating vote ${sessionId} in ${channel.id} pinging role ${config.notificationRoleId || '(SESSION_NOTIFICATION_ROLE_ID unset on this host)'} + @everyone`);
   const sent = await sendV2Message(channel, {
     components: [buildVoteContainer(sessionId, 0, requiredVotes)],
     allowedMentions: {
@@ -1404,6 +1409,18 @@ const moduleDef = {
       events: {
         ready: () => {
           ctx.logger.info('Session management module ready.');
+          try {
+            const guild = ctx.client.guilds.cache.get(config.guildId) || ctx.client.guilds.cache.first();
+            const me = guild?.members?.me;
+            if (!config.notificationRoleId) {
+              console.error('[Sessions] WARNING: SESSION_NOTIFICATION_ROLE_ID is not set on this host. Slash-command votes will ping @everyone only (no Session Ping role). Set the env var to the role id.');
+            } else if (guild && me) {
+              const role = guild.roles.cache.get(config.notificationRoleId);
+              if (!role) console.error(`[Sessions] WARNING: ping role ${config.notificationRoleId} not found in guild - vote pings will not notify that role.`);
+              else if (role.position >= me.roles.highest.position) console.error(`[Sessions] WARNING: ping role "${role.name}" (position ${role.position}) is at or above the bot's highest role (${me.roles.highest.position}). Discord silently suppresses pings for roles above the bot - move the bot's role above it in Server Settings > Roles.`);
+              else console.log(`[Sessions] Vote ping role "${role.name}" OK (position ${role.position} < bot highest ${me.roles.highest.position}).`);
+            }
+          } catch {}
           tick().catch(() => null);
           interval = setInterval(() => {
             tick().catch(() => null);
