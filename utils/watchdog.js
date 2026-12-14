@@ -200,8 +200,23 @@ function resolveTarget(aiResult, kills) {
   return { name: name || 'Unknown', id };
 }
 
+async function resolveWatchdogNameChannelIds(guild) {
+  try {
+    const cached = _wdNameFallbackCache.get(guild.id);
+    if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.channelId ? [cached.channelId] : [];
+    const all = await guild.channels.fetch().catch(() => null);
+    const coll = all || guild.channels.cache;
+    const byName = [...coll.values()].filter((c) => c && typeof c.isTextBased === 'function' && c.isTextBased() && /watchdog/i.test(c.name || ''));
+    byName.sort((a, b) => (botCanPost(b, guild) ? 1 : 0) - (botCanPost(a, guild) ? 1 : 0));
+    const usable = byName.find((c) => botCanPost(c, guild));
+    _wdNameFallbackCache.set(guild.id, { channelId: usable ? usable.id : null, at: Date.now() });
+    return byName.slice(0, 2).map((c) => c.id);
+  } catch { return []; }
+}
+
 async function watchdogChannelCandidates(client, guild) {
   let configuredId = null;
+  let modLogId = null;
   try {
     const { getGuildConfig } = require('./guildConfig');
     const config = await getGuildConfig(guild.id);
@@ -209,36 +224,22 @@ async function watchdogChannelCandidates(client, guild) {
       || config?.channels?.watchdogChannel
       || config?.settings?.watchdogChannelId
       || null;
-  } catch { /* fall through to env/default */ }
-  const ids = [...new Set([configuredId, process.env.WATCHDOG_CHANNEL_ID, DEFAULT_WATCHDOG_CHANNEL_ID].filter(Boolean))];
+    modLogId = config?.channels?.modLog || null;
+  } catch { /* fall through to env/name/default */ }
+  // Priority: dashboard-configured > env > channel NAMED like
+  // "watchdog" > hardcoded default > mod-log channel (last resort so
+  // an alert is never invisible just because the watchdog channel is
+  // missing/unusable). The name match deliberately outranks the
+  // hardcoded default: a stale-but-still-postable default ID used to
+  // swallow alerts into the wrong/old channel while the real
+  // #watchdog channel sat unused.
+  const nameIds = await resolveWatchdogNameChannelIds(guild);
+  const ids = [...new Set([configuredId, process.env.WATCHDOG_CHANNEL_ID, ...nameIds, DEFAULT_WATCHDOG_CHANNEL_ID, modLogId].filter(Boolean))];
   const candidates = [];
   for (const channelId of ids) {
     const channel = await guild.channels.fetch(channelId).catch(() => null)
       || await client.channels.fetch(channelId).catch(() => null);
     if (channel && (typeof channel.isTextBased !== 'function' || channel.isTextBased())) candidates.push({ channel, channelId });
-  }
-  // Name fallback: if every configured/default ID is unusable (stale
-  // ID, deleted channel, missing bot permission), find the guild's
-  // watchdog channel by name so alerts still land somewhere sane
-  // instead of only in the database. Cached 5 min per guild.
-  if (!candidates.some((c) => botCanPost(c.channel, guild))) {
-    try {
-      const cached = _wdNameFallbackCache.get(guild.id);
-      if (cached && Date.now() - cached.at < 5 * 60 * 1000) {
-        const ch = await guild.channels.fetch(cached.channelId).catch(() => null) || await client.channels.fetch(cached.channelId).catch(() => null);
-        if (ch) candidates.push({ channel: ch, channelId: cached.channelId });
-      } else {
-        const all = await guild.channels.fetch().catch(() => null);
-        const coll = all || guild.channels.cache;
-        const byName = [...coll.values()].filter((c) => c && typeof c.isTextBased === 'function' && c.isTextBased() && /watchdog/i.test(c.name || ''));
-        byName.sort((a, b) => (botCanPost(b, guild) ? 1 : 0) - (botCanPost(a, guild) ? 1 : 0));
-        for (const channel of byName) {
-          if (candidates.some((c) => c.channelId === channel.id)) continue;
-          candidates.push({ channel, channelId: channel.id });
-          if (botCanPost(channel, guild)) { _wdNameFallbackCache.set(guild.id, { channelId: channel.id, at: Date.now() }); break; }
-        }
-      }
-    } catch { /* name fallback is best-effort */ }
   }
   return { candidates, configuredId, firstId: ids[0] || DEFAULT_WATCHDOG_CHANNEL_ID };
 }
@@ -277,23 +278,26 @@ async function deliverWatchdogMessage(client, guild, container, legacyPayload) {
   const ordered = [...candidates].sort((a, b) => (botCanPost(b.channel, guild) ? 1 : 0) - (botCanPost(a.channel, guild) ? 1 : 0));
   let lastErr = null;
   for (const { channel, channelId } of ordered) {
-    try {
-      const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
-      console.log(`[Watchdog] ${guild.name}: alert posted to #${channel.name} (message ${msg.id}).`);
-      return { msg, channel };
-    } catch (err) {
-      lastErr = err;
-      console.error(`[Watchdog] ${guild.name}: alert post to ${channelId} failed (code ${err.code || '?'}): ${err.message}`);
-    }
-    if (legacyPayload) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const msg = await channel.send(legacyPayload);
-        console.warn(`[Watchdog] ${guild.name}: alert posted via legacy fallback to #${channel.name} (message ${msg.id}).`);
+        const msg = await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+        console.log(`[Watchdog] ${guild.name}: alert posted to #${channel.name} (message ${msg.id}).`);
         return { msg, channel };
       } catch (err) {
         lastErr = err;
-        console.error(`[Watchdog] ${guild.name}: legacy alert post to ${channelId} also failed (code ${err.code || '?'}): ${err.message}`);
+        console.error(`[Watchdog] ${guild.name}: alert post to ${channelId} failed (code ${err.code || '?'}): ${err.message}`);
       }
+      if (legacyPayload) {
+        try {
+          const msg = await channel.send(legacyPayload);
+          console.warn(`[Watchdog] ${guild.name}: alert posted via legacy fallback to #${channel.name} (message ${msg.id}).`);
+          return { msg, channel };
+        } catch (err) {
+          lastErr = err;
+          console.error(`[Watchdog] ${guild.name}: legacy alert post to ${channelId} also failed (code ${err.code || '?'}): ${err.message}`);
+        }
+      }
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 2000));
     }
   }
   console.error(`[Watchdog] ${guild.name}: watchdog alert could not be posted to any candidate channel. Last error (code ${lastErr?.code || '?'}): ${lastErr?.message || 'unknown'} - check the bot role's View/Send permissions on the watchdog channel.`);
