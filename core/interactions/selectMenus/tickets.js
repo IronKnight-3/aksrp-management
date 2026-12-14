@@ -13,7 +13,7 @@ module.exports = [
     async handle(interaction) {
       try {
         const typeKey = interaction.values[0];
-        if (!tickets.TICKET_TYPES[typeKey]) {
+        if (!tickets.TICKET_TYPES[typeKey] || tickets.TICKET_TYPES[typeKey].panelHidden) {
           return interaction.reply({ content: 'Unknown ticket type.', flags: MessageFlags.Ephemeral });
         }
 

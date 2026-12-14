@@ -88,6 +88,17 @@ const TICKET_TYPES = {
     roleId: '1482023429719724225',
     andAbove: true,
     namePrefix: 'directive'
+  },
+  ingamereports: {
+    label: 'Ingame Reports',
+    emoji: '<:shield:1509567078250582056>',
+    description: 'Follow-up ticket for an in-game player report, opened by staff from the report card',
+    categoryId: '1459609024507940971', // shares the General Support category until a dedicated one exists
+    roleId: '1459609014865236034', // Staff Team (base staff role) and above can claim/close
+    andAbove: true,
+    namePrefix: 'ingame-report',
+    panelHidden: true, // not on the public panel - opened only from player-report cards (buttons/report.js)
+    quietMentions: true // opening message must not ping the whole Staff Team role
   }
 };
 
@@ -165,7 +176,7 @@ function buildTicketSelectMenu(state = {}) {
   return new StringSelectMenuBuilder()
     .setCustomId('ticket_panel_select')
     .setPlaceholder('Select a ticket type...')
-    .addOptions(Object.entries(TICKET_TYPES).map(([key, type]) => {
+    .addOptions(Object.entries(TICKET_TYPES).filter(([, type]) => !type.panelHidden).map(([key, type]) => {
       const dis = isDisabled(key);
       return {
         label: dis ? `${type.label} (Disabled)` : type.label,
@@ -303,7 +314,7 @@ function buildStatusLine(ticket) {
 async function sendOpeningMessage(channel, ticket, member, type, robloxLine) {
   const mentions = type.aiFirst
     ? { users: [member.id] }
-    : { roles: type.roleId ? [type.roleId] : [], users: [member.id] };
+    : { roles: type.quietMentions ? [] : type.roleId ? [type.roleId] : [], users: [member.id] };
   const attempts = [
     () => channel.send({ components: [buildOpeningContainer(ticket, member, type, robloxLine)], flags: MessageFlags.IsComponentsV2, allowedMentions: mentions }),
     () => channel.send({ components: [buildOpeningContainer(ticket, member, type, robloxLine, { noButtons: true })], flags: MessageFlags.IsComponentsV2, allowedMentions: mentions }),
@@ -327,7 +338,7 @@ function buildOpeningContainer(ticket, member, type, robloxLine, opts = {}) {
     ? `> - <:folder:1509564562322751719> Advertisement: ${clip(ticket.modalAnswers?.advertisement) || 'No ad'}\n> - Member Count: ${clip(ticket.modalAnswers?.memberCount) || 'Unknown'}`
     : `> - <:folder:1509564562322751719> Inquiry: ${clip(ticket.modalAnswers?.description) || 'No description'}`;
 
-  const ccLine = type.aiFirst
+  const ccLine = (type.aiFirst || type.quietMentions)
     ? `-# CC: <@${member.id}>\n\n`
     : `-# CC: <@${member.id}> | <@&${type.roleId}>\n\n`;
 

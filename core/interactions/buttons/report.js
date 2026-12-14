@@ -75,7 +75,7 @@ module.exports = [
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const reportId = interaction.customId.replace('report_ticket_', '');
       
-      const report = await PlayerReport.findById(reportId);
+      const report = await PlayerReport.findById(reportId).lean().catch(() => null);
       if (!report) return interaction.editReply(ephemeralEmbed('Report not found.', true));
 
       const submitter = await interaction.guild.members.fetch(report.submitterId).catch(() => null);
@@ -87,10 +87,10 @@ module.exports = [
       // openTicket() logic exactly like every other category.
       const details = [
         '**Ingame Report** - opened from the in-game report form.',
-        report.reportedUsername || report.reported_username ? `Reported player: ${report.reportedUsername || report.reported_username}` : null,
+        report.reportedUsername || report.reported_username || report.reportedRobloxName ? `Reported player: ${report.reportedUsername || report.reported_username || report.reportedRobloxName}` : null,
         report.ruleBroken || report.rule_broken ? `Rule broken: ${report.ruleBroken || report.rule_broken}` : null,
         report.description || report.reason ? `Incident: ${report.description || report.reason}` : null,
-        report.evidence ? `Evidence: ${report.evidence}` : null,
+        report.evidenceUrls?.length ? `Evidence: ${report.evidenceUrls.join(', ')}` : report.evidence ? `Evidence: ${report.evidence}` : null,
         `Submitted by: <@${report.submitterId}>`
       ].filter(Boolean).join('\n');
 
