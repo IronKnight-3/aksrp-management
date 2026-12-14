@@ -350,14 +350,15 @@ const AVATAR_SCAN_TTL_MS = 300000;
 const AVATAR_ALERT_DEDUPE_MS = 7 * 86400000;
 const _avatarScanAt = new Map(); // `${guildId}:${robloxId}` -> last scan ts
 const _fullBodyCache = new Map();
-async function robloxFullBodyUrl(userId) {
+async function robloxFullBodyUrl(userId, size = '352x352') {
   const id = String(userId || '');
   if (!/^\d+$/.test(id)) return null;
-  const hit = _fullBodyCache.get(id);
+  const cacheKey = `${id}|${size}`;
+  const hit = _fullBodyCache.get(cacheKey);
   if (hit && Date.now() - hit.at < 600000) return hit.url;
   let url = null;
   try {
-    const r = await fetch(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${id}&size=352x352&format=Png&isCircular=false`, { signal: AbortSignal.timeout(5000) });
+    const r = await fetch(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${id}&size=${size}&format=Png&isCircular=false`, { signal: AbortSignal.timeout(5000) });
     if (r.ok) {
       const d = await r.json().catch(() => null);
       url = d?.data?.find?.((it) => String(it.targetId) === id)?.imageUrl || null;
@@ -366,7 +367,7 @@ async function robloxFullBodyUrl(userId) {
   // Only cache successes: a Pending/no-image thumbnail must not block
   // the vision check for the next 10 minutes.
   if (url) {
-    _fullBodyCache.set(id, { url, at: Date.now() });
+    _fullBodyCache.set(cacheKey, { url, at: Date.now() });
     if (_fullBodyCache.size > 500) _fullBodyCache.clear();
   }
   return url;
@@ -552,29 +553,39 @@ function avatarBlocklistTerms() {
 // repeat scans. The deterministic name scan always runs regardless.
 let groqVisionCooldownUntil = 0;
 let geminiVisionCooldownUntil = 0;
+let githubVisionCooldownUntil = 0;
+let openrouterVisionCooldownUntil = 0;
 const _visionVerdictCache = new Map();
 
 // Shared vision call: send one image + prompt pair, expect a JSON
 // {flagged, reason} reply. Returns the parsed object, or null when vision
 // is unavailable (no key / HTTP error / unparseable). Never throws.
-// Provider order: Gemini first when GEMINI_API_KEY is set (free tier:
-// GEMINI_VISION_MODEL env, else gemini-3.5-flash-lite at 500 requests/
-// day - about 5x Groq's daily vision budget, and only ~258 tokens per
-// small image), then Groq (GROQ_VISION_MODEL env, else qwen/qwen3.8-27b;
+// Provider order (each env-gated, each its own quota): Gemini
+// (GEMINI_VISION_MODEL, else gemini-3.5-flash-lite, 500/day free) ->
+// GitHub Models (GITHUB_MODELS_TOKEN, GITHUB_VISION_MODEL else
+// gpt-4o-mini, 150/day free per model) -> OpenRouter
+// (OPENROUTER_API_KEY, OPENROUTER_VISION_MODEL else a :free vision
+// model, 50/day) -> Groq (GROQ_VISION_MODEL env, else qwen/qwen3.8-27b;
 // llama-4-scout shut down Jul 2026, qwen3.6-27b Sep 2026). Each provider
 // has its own 429 cooldown; a failure on one falls through to the next
 // instead of disabling vision outright.
 async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag = 'vision' }) {
   const hasGemini = !!process.env.GEMINI_API_KEY;
-  if ((!hasGemini && !process.env.GROQ_API_KEY) || !imageUrl) {
-    if (!imageUrl && (hasGemini || process.env.GROQ_API_KEY)) logThrottled(`${logTag}-noimage`, `[Watchdog] ${logTag}: no image URL to analyse (thumbnail fetch failed).`);
+  const hasGithub = !!process.env.GITHUB_MODELS_TOKEN;
+  const hasOpenRouter = !!process.env.OPENROUTER_API_KEY;
+  if ((!hasGemini && !hasGithub && !hasOpenRouter && !process.env.GROQ_API_KEY) || !imageUrl) {
+    if (!imageUrl && (hasGemini || hasGithub || hasOpenRouter || process.env.GROQ_API_KEY)) logThrottled(`${logTag}-noimage`, `[Watchdog] ${logTag}: no image URL to analyse (thumbnail fetch failed).`);
     return null;
   }
-  // Attempt order: Gemini (free tier, own quota) -> Groq env model ->
-  // Groq default model. Providers on cooldown are skipped silently.
+  // Attempt order: Gemini (free tier, own quota) -> GitHub Models
+  // (free tier, 150/day per model) -> OpenRouter :free models (50/day)
+  // -> Groq env model -> Groq default model. Providers on cooldown are
+  // skipped silently; every key is optional/env-gated.
   const attempts = [];
-  if (hasGemini) attempts.push({ name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKey: process.env.GEMINI_API_KEY, model: String(process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite').trim(), cooldown: () => geminiVisionCooldownUntil, setCooldown: (t) => { geminiVisionCooldownUntil = t; } });
-  if (process.env.GROQ_API_KEY) for (const m of [...new Set([process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', 'qwen/qwen3.8-27b'].map((x) => String(x).trim()).filter(Boolean))]) attempts.push({ name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', apiKey: process.env.GROQ_API_KEY, model: m, cooldown: () => groqVisionCooldownUntil, setCooldown: (t) => { groqVisionCooldownUntil = t; } });
+  if (hasGemini) attempts.push({ name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKey: process.env.GEMINI_API_KEY, model: String(process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite').trim(), modelEnv: 'GEMINI_VISION_MODEL', cooldown: () => geminiVisionCooldownUntil, setCooldown: (t) => { geminiVisionCooldownUntil = t; } });
+  if (hasGithub) attempts.push({ name: 'GitHub Models', baseUrl: 'https://models.github.ai/inference', apiKey: process.env.GITHUB_MODELS_TOKEN, model: String(process.env.GITHUB_VISION_MODEL || 'gpt-4o-mini').trim(), modelEnv: 'GITHUB_VISION_MODEL', cooldown: () => githubVisionCooldownUntil, setCooldown: (t) => { githubVisionCooldownUntil = t; } });
+  if (hasOpenRouter) attempts.push({ name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', apiKey: process.env.OPENROUTER_API_KEY, model: String(process.env.OPENROUTER_VISION_MODEL || 'google/gemma-3-27b-it:free').trim(), modelEnv: 'OPENROUTER_VISION_MODEL', cooldown: () => openrouterVisionCooldownUntil, setCooldown: (t) => { openrouterVisionCooldownUntil = t; } });
+  if (process.env.GROQ_API_KEY) for (const m of [...new Set([process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b', 'qwen/qwen3.8-27b'].map((x) => String(x).trim()).filter(Boolean))]) attempts.push({ name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', apiKey: process.env.GROQ_API_KEY, model: m, modelEnv: 'GROQ_VISION_MODEL', cooldown: () => groqVisionCooldownUntil, setCooldown: (t) => { groqVisionCooldownUntil = t; } });
   for (const attempt of attempts) {
     if (Date.now() < attempt.cooldown()) continue; // quota cooldown: try next provider, stay silent
     const model = attempt.model;
@@ -599,7 +610,7 @@ async function analyzeImageWithVision({ systemPrompt, userText, imageUrl, logTag
       if (!res.ok) {
         const body = await res.text().catch(() => '');
         if (res.status === 404) {
-          logThrottled(`${logTag}-model404`, `[Watchdog] ${logTag}: ${attempt.name} vision model ${model} unavailable (HTTP 404) - trying next provider/model. Check ${attempt.name === 'Gemini' ? 'GEMINI_VISION_MODEL' : 'GROQ_VISION_MODEL'} on the bot host.`);
+          logThrottled(`${logTag}-model404`, `[Watchdog] ${logTag}: ${attempt.name} vision model ${model} unavailable (HTTP 404) - trying next provider/model. Check ${attempt.modelEnv} on the bot host.`);
           continue;
         }
         if (res.status === 429) {
@@ -908,7 +919,10 @@ async function scanAvatarsForGuild(client, guild) {
     // and cache per outfit so repeat scans of an unchanged avatar are
     // free. No assets fetched -> no cache key (verdict may be stale).
     const visionCacheKey = assets.length ? `${id}:${assets.map((a) => a.id).sort().join(',')}` : null;
-    const visionReason = (visionOn && !flaggedAssets.length) ? await analyzeAvatarWithVision(name, fullBodyUrl, visionCacheKey).catch(() => null) : null;
+    // Vision gets a 256px render (far fewer image tokens on token-
+    // capped providers); alert embeds keep the sharper 352px image.
+    const visionUrl = (visionOn && !flaggedAssets.length && fullBodyUrl) ? await robloxFullBodyUrl(id, '256x256').catch(() => fullBodyUrl) : fullBodyUrl;
+    const visionReason = (visionOn && !flaggedAssets.length) ? await analyzeAvatarWithVision(name, visionUrl, visionCacheKey).catch(() => null) : null;
     if (!flaggedAssets.length && !visionReason) continue;
 
     const reasonParts = [];
