@@ -201,22 +201,22 @@ function resolveBotCommit() {
   if (manual) return manual;
   if (!commitWarned) {
     commitWarned = true;
-    console.warn(`[BotControl] Git commit unavailable on this host - only the optional hash suffix is missing; the sequential build version (1.x) still stamps correctly. Tried .bot-commit, git CLI and .git walking up from ${root}. Errors: ${errors.join(' | ') || 'none'}.`);
+    console.warn(`[BotControl] Git commit unavailable on this host - only the optional hash suffix is missing; the sequential build version (1.1.x) still stamps correctly. Tried .bot-commit, git CLI and .git walking up from ${root}. Errors: ${errors.join(' | ') || 'none'}.`);
   }
   return 'unknown';
 }
 
-// Dashboard version label: the sequential build counter is the source
-// of truth (one increment per boot, stored in Mongo), with the git
-// commit appended as a short suffix when the host can resolve one.
-// Minor rolls 0-9 then bumps the major: 1.0 ... 1.9, 2.0 ... 2.9,
-// 3.0 ... (seq 10 -> 2.0, seq 20 -> 3.0). Guaranteed non-"unknown"
-// after the first boot. This is the ONLY place the label is built -
-// boot log, heartbeat/dashboard, /debug and /about all read it.
+// Dashboard version label: three-part 1.1.x, where x is the sequential
+// build counter (one increment per boot, stored in Mongo as
+// botBuildSeq), with the git commit appended as a short suffix when the
+// host can resolve one. A full dashboard wipe resets botBuildSeq to 0,
+// so the next bot restart starts again at 1.1.1. Guaranteed
+// non-"unknown" after the first boot. This is the ONLY place the label
+// is built - boot log, heartbeat/dashboard, /debug and /about all read it.
 function buildVersionLabel(seq, commit) {
   const short = commit && commit !== 'unknown' ? String(commit).slice(0, 7) : null;
   if (typeof seq === 'number' && seq > 0) {
-    const label = `${1 + Math.floor(seq / 10)}.${seq % 10}`;
+    const label = `1.1.${seq}`;
     return short ? `${label} (${short})` : label;
   }
   return short || 'unknown';

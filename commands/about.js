@@ -6,8 +6,9 @@ const { buildVersionLabel, resolveBotCommit } = require('../utils/botControl');
 const OWNER_ID = '1173697225914859642';
 
 // Live build version - stamped into BotControl on every boot by
-// core/ready.js via buildVersionLabel (single source of truth, rolls
-// 1.9 -> 2.0). Never hardcode a version here again.
+// core/ready.js via buildVersionLabel (single source of truth,
+// three-part 1.1.x where x = boot counter; a full wipe resets it so
+// the next restart starts again at 1.1.1). Never hardcode a version here again.
 async function liveBotVersion(guildId) {
   const bc = guildId ? await BotControl.findOne({ guildId }).select('botVersion botBuildSeq').lean().catch(() => null) : null;
   if (bc?.botVersion && bc.botVersion !== 'unknown') return bc.botVersion;
