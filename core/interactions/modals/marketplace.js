@@ -28,11 +28,13 @@ module.exports = [
       }
 
       const pendingAd = await MarketplaceAd.findOne({ userId: interaction.user.id, status: 'awaiting_dm', gamepassId: gpId });
+      if (pendingAd && !pendingAd.guildId) { pendingAd.guildId = interaction.guildId || process.env.GUILD_ID || '1459609014475166024'; }
       if (!pendingAd) {
         return interaction.editReply(ephemeralEmbed('We could not find your pending claim, or you have already submitted it.', true));
       }
 
       // Check Priority Status
+      if (!pendingAd.guildId) pendingAd.guildId = interaction.guildId || process.env.GUILD_ID || '1459609014475166024';
       const guild = await interaction.client.guilds.fetch(pendingAd.guildId).catch(() => null);
       const member = guild ? await guild.members.fetch(interaction.user.id).catch(() => null) : null;
       const hasPriority = member ? (member.roles.cache.has(PREMIUM_ROLE_ID) || !!member.premiumSinceTimestamp) : false;

@@ -157,7 +157,7 @@ module.exports = [
     match: i => i.customId.startsWith('mp_dm_start_'),
     async handle(interaction) {
       const parts = interaction.customId.split('_');
-      const guildId = parts[3] || process.env.GUILD_ID;
+      const guildId = parts[3] || interaction.guildId || process.env.GUILD_ID || '1459609014475166024';
       const gpId = parts[4] || parts[3]; // Fallback for old buttons
       
       const verifyData = await Verification.findOne({ discordId: interaction.user.id });
@@ -205,7 +205,7 @@ module.exports = [
     match: i => i.customId.startsWith('mp_dm_resubmit_'),
     async handle(interaction) {
       const parts = interaction.customId.split('_');
-      const guildId = parts[3] || process.env.GUILD_ID;
+      const guildId = parts[3] || interaction.guildId || process.env.GUILD_ID || '1459609014475166024';
       const gpId = parts[4] || parts[3];
       const adId = parts[5] || parts[4];
       
@@ -302,7 +302,7 @@ module.exports = [
     match: i => i.customId.startsWith('mp_vc_setup_'),
     async handle(interaction) {
       // Fallback to process.env.GUILD_ID if clicking an old button
-      const guildId = interaction.customId.split('_')[3] || process.env.GUILD_ID;
+      const guildId = interaction.customId.split('_')[3] || interaction.guildId || process.env.GUILD_ID || '1459609014475166024';
       const modal = new ModalBuilder()
         .setCustomId(`mp_vc_name_modal_${guildId}`)
         .setTitle('Setup Your Premium VC')
@@ -322,7 +322,7 @@ module.exports = [
     match: i => i.customId.startsWith('mp_claim_gift_'),
     async handle(interaction) {
       const parts = interaction.customId.split('_');
-      const guildId = parts[3] || process.env.GUILD_ID;
+      const guildId = parts[3] || interaction.guildId || process.env.GUILD_ID || '1459609014475166024';
       const tierId = parts[4] || parts[3];
       const tier = TIERS[tierId];
 
