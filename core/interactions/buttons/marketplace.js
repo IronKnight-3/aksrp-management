@@ -204,12 +204,22 @@ module.exports = [
   {
     match: i => i.customId.startsWith('mp_dm_resubmit_'),
     async handle(interaction) {
-      const parts = interaction.customId.split('_');
-      const guildId = parts[3] || interaction.guildId || process.env.GUILD_ID || '1459609014475166024';
-      const gpId = parts[4] || parts[3];
-      const adId = parts[5] || parts[4];
-      
-      await MarketplaceAd.findByIdAndUpdate(adId, { status: 'awaiting_dm', denyReason: null });
+      // customId: mp_dm_resubmit_<guildId>_<gamepassId>_<adId>. Discord snowflakes never
+      // contain underscores, so parse by the fixed prefix and the LAST segment
+      // (adId) instead of fragile fixed indexes - a missing guildId segment
+      // used to shift everything and the modal never reopened.
+      const rest = interaction.customId.slice('mp_dm_resubmit_'.length).split('_').filter(Boolean);
+      const adId = rest[rest.length - 1];
+      const gpId = rest.length >= 2 ? rest[rest.length - 2] : null;
+      const guildId = rest.length >= 3 ? rest[0] : (interaction.guildId || process.env.GUILD_ID || '1459609014475166024');
+
+      if (!adId || !/^[0-9A-Za-z]{10,30}$/.test(adId)) {
+        return interaction.reply(ephemeralEmbed('This resubmit button is malformed or outdated. Please contact staff.', true));
+      }
+      const reopened = await MarketplaceAd.findByIdAndUpdate(adId, { status: 'awaiting_dm', denyReason: null }, { new: true }).catch(() => null);
+      if (!reopened) {
+        return interaction.reply(ephemeralEmbed('This advertisement no longer exists. Please contact staff.', true));
+      }
 
       const modal = new ModalBuilder()
         .setCustomId(`mp_dm_submit_${gpId}`)
