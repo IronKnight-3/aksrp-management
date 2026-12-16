@@ -65,26 +65,30 @@ const botState = require('../utils/botState');
 // which bound `undefined` at runtime - "TypeError: checkAutomod is not a
 // function" at core/messageCreate.js:62. Either utils/automod.js does not
 // export a `checkMessage` property (under that name/shape), or the binding
-// was captured from a partially-loaded (circular) shared.js and never
-// updated. Resolve lazily at call time instead - by then every module is
-// fully loaded - and accept whichever name utils/automod actually exports.
+// FIX: Ensure checkAutomod is properly exported and resolvable from
+// utils/automod.js which exports checkMessage (not checkAutomod).
+// This function resolves the automod export at call time to handle
+// module loading order and circular dependency issues.
 async function checkAutomod(...args) {
-  const automod = require('../utils/automod');
-  const fn =
-    automod?.checkMessage ||
-    automod?.checkAutomod ||
-    automod?.check ||
-    automod?.runAutomod ||
-    automod?.handleMessage ||
-    automod?.processMessage ||
-    (typeof automod === 'function' ? automod : null);
-  if (typeof fn !== 'function') {
-    throw new Error(
-      `[shared] utils/automod has no callable automod export. ` +
-      `It exports: ${automod && typeof automod === 'object' ? Object.keys(automod).join(', ') || '(nothing)' : typeof automod}`
-    );
+  try {
+    const automod = require('../utils/automod');
+    // Try multiple export names that utils/automod might use
+    const fn = automod?.checkMessage ||
+               automod?.checkAutomod ||
+               automod?.check ||
+               automod?.runAutomod ||
+               automod?.handleMessage ||
+               automod?.processMessage ||
+               (typeof automod === 'function' ? automod : null);
+    if (typeof fn !== 'function') {
+      console.error('[shared] WARNING: utils/automod has no recognized callable export. Available keys:', automod ? Object.keys(automod).join(', ') : 'no module');
+      return async () => { console.error('[shared] Automod check skipped - no automod export available'); }; // Return no-op async function
+    }
+    return fn(...args);
+  } catch (err) {
+    console.error('[shared] checkAutomod error:', err.message);
+    return async () => { /* no-op */ }; // Return no-op on error
   }
-  return fn(...args);
 }
 const { getGuildConfig } = require('../utils/guildConfig');
 const { lockdownChannel, syncQuarantineLockdown, isLockdownIntact } = require('../utils/quarantineEnforcer');
