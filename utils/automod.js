@@ -390,13 +390,27 @@ async function checkMessage(message, { dryRun = false } = {}) {
     return { flagged: true, caseId, ...result, messageDeleted, error: 'Could not reach the configured automod log channel.' };
   }
 
-  log('sending alert to', logChannel.id);
-  const sentMsg = await logChannel.send({
-    components: [alertContainer],
-    flags: MessageFlags.IsComponentsV2,
-    allowedMentions: { roles: notifyRoleIds }
-  }).catch(err => { log('SEND FAILED:', err.message); return null; });
-
+  const cleanNotifyRoleIds = Array.isArray(notifyRoleIds) ? notifyRoleIds.filter(id => typeof id === "string" && /^\d{17,20}$/.test(id)) : [];
+  log("sending alert to", logChannel.id, "with", cleanNotifyRoleIds.length, "notify roles");
+  let sentMsg = null;
+  try {
+    sentMsg = await logChannel.send({
+      components: [alertContainer],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { roles: cleanNotifyRoleIds }
+    });
+  } catch (err) {
+    log("SEND FAILED:", err && err.message ? err.message : err);
+    try {
+      sentMsg = await logChannel.send({
+        components: [alertContainer],
+        flags: MessageFlags.IsComponentsV2
+      });
+    } catch (err2) {
+      log("SEND RETRY FAILED:", err2 && err2.message ? err2.message : err2);
+      sentMsg = null;
+    }
+  }
   log('alert send result:', sentMsg ? `posted, message id ${sentMsg.id}` : 'FAILED, see above');
 
   if (sentMsg) {
