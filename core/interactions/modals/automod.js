@@ -59,12 +59,12 @@ module.exports = [
           finalAction: chosenAction,
           quarantined: caseData.quarantined
         });
-
         // This modal was opened from an ephemeral select-menu message, not the
+
         // original alert panel directly - fetch and edit the actual panel
+        const AUTOMOD_LOG_CHANNEL_ID = (await getGuildConfig(interaction.guild.id).catch(() => null))?.channels?.automodLog || null;
         // message (in the automod log channel) using its stored ID.
-        const { MOD_LOG_CHANNEL_ID: AUTOMOD_LOG_CHANNEL_ID } = require('../../../utils/automod');
-        const logChannel = await interaction.guild.channels.fetch(AUTOMOD_LOG_CHANNEL_ID).catch(() => null);
+        const logChannel = AUTOMOD_LOG_CHANNEL_ID ? await interaction.guild.channels.fetch(AUTOMOD_LOG_CHANNEL_ID).catch(() => null) : null;
         const alertMessage = caseData.messageId ? await logChannel?.messages.fetch(caseData.messageId).catch(() => null) : null;
         if (alertMessage) {
           await alertMessage.edit({ components: [updatedContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);

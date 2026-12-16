@@ -365,18 +365,27 @@ async function checkMessage(message, { dryRun = false } = {}) {
     preQuarantineRoles
   }).catch(err => { log('CASE CREATE FAILED:', err.message); return null; });
 
-  const alertContainer = buildAlertContainer({
-    caseId,
-    authorMention: message.author.toString(),
-    authorId: message.author.id,
-    channelMention: message.channel.toString(),
-    content,
-    status: 'pending',
-    messageDeleted,
-    quarantined,
-    notifyRoleIds,
-    ...result
-  });
+  // Build the alert panel defensively: a bad field must never stop the
+  // alert from being sent (the message was already deleted and the user
+  // already held, so a silent failure here looks like "nothing happened").
+  let alertContainer = null;
+  try {
+    alertContainer = buildAlertContainer({
+      caseId,
+      authorMention: message.author.toString(),
+      authorId: message.author.id,
+      channelMention: message.channel.toString(),
+      content,
+      status: 'pending',
+      messageDeleted,
+      quarantined,
+      notifyRoleIds,
+      ...result
+    });
+  } catch (buildErr) {
+    log('ALERT BUILD FAILED:', buildErr && buildErr.message ? buildErr.message : buildErr);
+    alertContainer = null;
+  }
 
   if (!automodLogChannelId) {
     log('ABORTING: no automod log channel configured - run /config channel-set key:"Automod Log"');
@@ -390,27 +399,52 @@ async function checkMessage(message, { dryRun = false } = {}) {
     return { flagged: true, caseId, ...result, messageDeleted, error: 'Could not reach the configured automod log channel.' };
   }
 
-  const cleanNotifyRoleIds = Array.isArray(notifyRoleIds) ? notifyRoleIds.filter(id => typeof id === "string" && /^\d{17,20}$/.test(id)) : [];
-  log("sending alert to", logChannel.id, "with", cleanNotifyRoleIds.length, "notify roles");
+  const cleanNotifyRoleIds = Array.isArray(notifyRoleIds) ? notifyRoleIds.filter(id => typeof id === 'string' && /^\d{17,20}$/.test(id)) : [];
+  log('sending alert to', logChannel.id, 'with', cleanNotifyRoleIds.length, 'notify roles');
+
+  // Plain-text fallback used when the Components V2 panel can't be sent -
+  // better a readable alert than nothing at all.
+  const fallbackText =
+    `**Automod Flag** - Case \`${caseId}\`\n` +
+    `> **User:** ${message.author} (\`${message.author.id}\`)\n` +
+    `> **Channel:** ${message.channel}\n` +
+    `> **Category:** \`${result.category}\`\n` +
+    `> **Severity:** ${String(result.severity || '').toUpperCase()}\n` +
+    `> **Reasoning:** ${result.reasoning}\n` +
+    `> **Proposed Action:** \`${String(result.proposedAction || '').toUpperCase()}\`\n` +
+    `> **Message Deleted:** ${messageDeleted ? 'Yes' : 'No'}\n` +
+    `**Flagged Message:**\n\`\`\`${(content || '[no text content]').slice(0, 500).replace(/`/g, "'")}\`\`\``;
+
   let sentMsg = null;
-  try {
-    sentMsg = await logChannel.send({
-      components: [alertContainer],
-      flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { roles: cleanNotifyRoleIds }
-    });
-  } catch (err) {
-    log("SEND FAILED:", err && err.message ? err.message : err);
+  if (alertContainer) {
     try {
       sentMsg = await logChannel.send({
         components: [alertContainer],
-        flags: MessageFlags.IsComponentsV2
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { roles: cleanNotifyRoleIds }
       });
-    } catch (err2) {
-      log("SEND RETRY FAILED:", err2 && err2.message ? err2.message : err2);
+    } catch (err) {
+      log('SEND FAILED:', err && err.message ? err.message : err);
+      try {
+        sentMsg = await logChannel.send({
+          components: [alertContainer],
+          flags: MessageFlags.IsComponentsV2
+        });
+      } catch (err2) {
+        log('SEND RETRY FAILED:', err2 && err2.message ? err2.message : err2);
+        sentMsg = null;
+      }
+    }
+  }
+  if (!sentMsg) {
+    try {
+      sentMsg = await logChannel.send({ content: fallbackText, allowedMentions: { roles: cleanNotifyRoleIds } });
+    } catch (fbErr) {
+      log('FALLBACK SEND FAILED:', fbErr && fbErr.message ? fbErr.message : fbErr);
       sentMsg = null;
     }
   }
+
   log('alert send result:', sentMsg ? `posted, message id ${sentMsg.id}` : 'FAILED, see above');
 
   if (sentMsg) {
