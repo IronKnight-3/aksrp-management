@@ -173,16 +173,23 @@ async function getPendingModCallCount(guildId) {
  */
 async function resolveRobloxUsername(username) {
   try {
-    const response = await fetch('https://users.roblox.com/v1/usernames/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usernames: [username], excludeBannedUsers: false }),
-      signal: AbortSignal.timeout(8000)
-    });
-    const data = await response.json().catch(() => null);
-    const match = data?.data?.[0];
-    if (!match) return null;
-    return { id: String(match.id), name: match.name };
+    // Roblox rate-limits this endpoint; retry briefly before giving up so a
+    // valid username isn't logged without its ID/profile link.
+    for (let i = 0; i < 3; i++) {
+      const response = await fetch('https://users.roblox.com/v1/usernames/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usernames: [username], excludeBannedUsers: false }),
+        signal: AbortSignal.timeout(8000)
+      }).catch(() => null);
+      if (!response) return null;
+      if ((response.status === 429 || response.status >= 500) && i < 2) { await new Promise((ok) => setTimeout(ok, 600 + i * 900)); continue; }
+      const data = await response.json().catch(() => null);
+      const match = data?.data?.[0];
+      if (!match) return null;
+      return { id: String(match.id), name: match.name };
+    }
+    return null;
   } catch {
     return null;
   }
