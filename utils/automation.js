@@ -42,6 +42,15 @@ function oidSince(date) {
 const iso = (d) => (d ? new Date(d).toISOString() : '');
 
 async function erlcPlayerCount() {
+  const info = await erlcServerPlayers();
+  if (!info) return null;
+  return { count: info.players.length, maxPlayers: info.maxPlayers };
+}
+
+// Raw player list from the ER:LC server API (each item has Player
+// "username:robloxId", Team, Permission, ...). Shared by the player-count
+// and team-roster triggers. Returns null when no key is set or the API fails.
+async function erlcServerPlayers() {
   try {
     let key = process.env.ERLC_API_KEY || process.env.ERLC_SERVER_KEY || null;
     if (!key) {
@@ -54,7 +63,7 @@ async function erlcPlayerCount() {
     if (!r.ok) return null;
     const d = await r.json().catch(() => null);
     const arr = Array.isArray(d?.Players) ? d.Players : (Array.isArray(d) ? d : []);
-    return { count: arr.length, maxPlayers: d?.MaxPlayers || d?.maxPlayers || '' };
+    return { players: arr, maxPlayers: d?.MaxPlayers || d?.maxPlayers || '' };
   } catch { return null; }
 }
 
@@ -135,6 +144,37 @@ const COLLECTORS = {
     if (!info || info.count < threshold) return [];
     const day = new Date().toISOString().slice(0, 10);
     return [{ dedupeKey: `playersAbove:${threshold}:${day}`, ctx: { actorId: '', players: info.count, maxPlayers: info.maxPlayers, threshold } }];
+  },
+  // Someone joined a specific ER:LC team (e.g. a standard department like
+  // DOT, FD or Law Enforcement). The PRC API exposes each player's Team
+  // but no vehicle/livery data, so team membership is the check that can
+  // actually be automated - useful for spotting who is out of their usual
+  // team or for welcoming people onto a standard team.
+  'erlc.teamJoined': async (guildId, params) => {
+    const wanted = String(params?.team || '').trim().toLowerCase();
+    const info = await erlcServerPlayers();
+    if (!info) return [];
+    const roster = new Map();
+    for (const item of info.players || []) {
+      const [username, robloxId] = String(item.Player || '').split(':');
+      if (!username) continue;
+      roster.set(robloxId || username.toLowerCase(), { username, robloxId: robloxId || null, team: String(item.Team || '') });
+    }
+    // Compare against the previous roster so a join fires once, not every tick.
+    const prev = Array.isArray(params?._lastRoster) ? params._lastRoster : null;
+    const prevKeys = new Set(prev || []);
+    const isFirstRun = prev === null;
+    const joined = [];
+    for (const [key, p] of roster) {
+      if (prevKeys.has(key)) continue;
+      if (wanted && p.team.toLowerCase() !== wanted) continue;
+      joined.push({ dedupeKey: `teamJoined:${wanted || 'any'}:${key}:${Math.floor(Date.now() / 60000)}`, ctx: { actorId: '', robloxUsername: p.username, robloxId: p.robloxId || '', team: p.team, players: roster.size, maxPlayers: info.maxPlayers } });
+    }
+    // Persist the roster on the rule so the next tick can diff against it.
+    const nowKeys = [...roster.entries()].filter(([, p]) => !wanted || p.team.toLowerCase() === wanted).map(([k]) => k);
+    await AutomationRule.updateOne({ guildId, triggerType: 'erlc.teamJoined', 'triggerParams.team': params?.team ?? '' }, { $set: { 'triggerParams._lastRoster': nowKeys } }).catch(() => null);
+    if (isFirstRun) return []; // first tick only establishes the baseline
+    return joined;
   },
   'court.caseFiled': async (guildId) => {
     const rows = await CourtCase.find({ guildId, createdAt: { $gte: new Date(Date.now() - WINDOW_MS) } }).sort({ createdAt: 1 }).limit(20).lean().catch(() => []);
