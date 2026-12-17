@@ -23,6 +23,7 @@ const ticketSchema = new mongoose.Schema({
   // The original opening message - claim/unclaim edits this message in
   // place (status line + buttons) rather than posting new messages.
   openingMessageId: { type: String, default: null },
+  escalatedMessageId: { type: String, default: null },
 
   claimedBy: { type: String, default: null },
   claimedAt: { type: Date, default: null },

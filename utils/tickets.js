@@ -391,27 +391,34 @@ function buildControlRows(ticket) {
   return rows;
 }
 
+// Re-render a bot message's container: keep everything except the trailing
+// status line + control rows, then append the fresh ones. Shared by the
+// opening message and the escalation notice so a claim/unclaim updates both.
+async function refreshTrackedMessage(channel, messageId, ticket) {
+  const message = await channel.messages.fetch(messageId).catch(() => null);
+  if (!message) return;
+  const containerComponent = message.components?.[0];
+  if (!containerComponent || containerComponent.type !== 17) return;
+  const raw = containerComponent.toJSON();
+  const children = [...(raw.components || [])];
+  while (children.length && children[children.length - 1].type === 1) children.pop();
+  // Only strip the trailing text display when it IS our status line - the
+  // escalation notice's own text must survive refreshes.
+  const last = children[children.length - 1];
+  if (last && last.type === 10 && /(\*\*Claimed by |\*\*Awaiting claim\*\*)/.test(last.content || '')) children.pop();
+  children.push({ type: 10, content: buildStatusLine(ticket) });
+  const freshRows = buildControlRows(ticket).map(r => r.toJSON());
+  const updatedContainer = { ...raw, components: [...children, ...freshRows] };
+  await message.edit({ components: [updatedContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+}
+
 async function refreshOpeningMessage(guild, ticket) {
   try {
-    if (!ticket.openingMessageId) return;
+    if (!ticket.openingMessageId && !ticket.escalatedMessageId) return;
     const channel = await guild.channels.fetch(ticket.channelId).catch(() => null);
     if (!channel) return;
-    const message = await channel.messages.fetch(ticket.openingMessageId).catch(() => null);
-    if (!message) return;
-
-    const containerComponent = message.components?.[0];
-    if (!containerComponent || containerComponent.type !== 17) return;
-
-    const raw = containerComponent.toJSON();
-    const children = [...(raw.components || [])];
-    while (children.length && children[children.length - 1].type === 1) children.pop();
-    if (children.length && children[children.length - 1].type === 10) children.pop();
-
-    children.push({ type: 10, content: buildStatusLine(ticket) });
-    const freshRows = buildControlRows(ticket).map(r => r.toJSON());
-
-    const updatedContainer = { ...raw, components: [...children, ...freshRows] };
-    await message.edit({ components: [updatedContainer], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+    if (ticket.openingMessageId) await refreshTrackedMessage(channel, ticket.openingMessageId, ticket);
+    if (ticket.escalatedMessageId) await refreshTrackedMessage(channel, ticket.escalatedMessageId, ticket);
   } catch (err) {
     console.error(`[Tickets] refreshOpeningMessage: unexpected fault for ticket #${ticket.ticketNumber}:`, err);
   }
@@ -964,11 +971,15 @@ async function escalateTicket(guild, ticket, newTypeKey, escalatedBy, reason) {
     container.addActionRowComponents(row);
   }
 
-  await channel.send({
+  const sent = await channel.send({
     components: [container],
     flags: MessageFlags.IsComponentsV2,
     allowedMentions: { users: [ticket.openerId], roles: [newType.roleId] }
   }).catch(() => null);
+  if (sent) {
+    ticket.escalatedMessageId = sent.id;
+    await ticket.save();
+  }
 
   await logTicketEvent(guild, `escalated from ${oldType?.label || ticket.typeKey} to ${newType.label}`, ticket, { id: escalatedBy });
   return { ok: true, ticket };
