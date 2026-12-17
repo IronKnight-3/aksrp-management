@@ -142,6 +142,11 @@ function isImmune(member) {
 }
 
 async function sendModLogAlert(guild, container) {
+  // Also goes into the central Website Logs feed (Web Control).
+  try {
+    const { logChannelSend, containerToText } = require('../utils/webLog');
+    logChannelSend({ guildId: guild?.id, channelKey: 'mod_log', text: containerToText(container) }).catch(() => null);
+  } catch { /* never break the caller */ }
   const channel = await guild.channels.fetch(MOD_LOG_CHANNEL_ID).catch(() => null);
   if (!channel) return;
   await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
@@ -152,6 +157,13 @@ async function sendModLogAlert(guild, container) {
 // the channel can't be resolved (deleted, no perms, etc).
 async function sendLog(guild, channelKey, container, files = []) {
   const { getChannelId } = require('../utils/guildConfig');
+  // Mirror every server-log entry into the central Website Logs feed. Done
+  // before the channel lookup so logs still reach the dashboard when the
+  // Discord channel isn't configured or is unreachable.
+  try {
+    const { logChannelSend, containerToText } = require('../utils/webLog');
+    logChannelSend({ guildId: guild?.id, channelKey, text: containerToText(container) }).catch(() => null);
+  } catch { /* logging must never break the caller */ }
   const channelId = await getChannelId(guild.id, channelKey);
   if (!channelId) return; // not configured for this guild yet - silently skip, no spam in console
 

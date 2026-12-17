@@ -16,6 +16,7 @@ const erlc = require('./erlc');
 const ErlcPunishment = require('../models/ErlcPunishment');
 const Verification = require('../models/Verification');
 const shifts = require('./shifts');
+const { writeWebLog } = require('./webLog');
 
 const ERLC_MOD_LOG_CHANNEL_ID = '1459609025783136389'; // universal - every punishment type
 const BOLO_LOG_CHANNEL_ID = '1482048979217678419';     // BOLO approvals only
@@ -200,6 +201,12 @@ async function dmLinkedDiscordAccount(client, robloxId, { title, body }) {
 }
 
 async function postToUniversalLog(guild, doc) {
+  // Central Website Logs entry first - independent of the Discord channel.
+  writeWebLog({
+    actorId: doc.loggedByDiscordId || null, actorName: doc.loggedByUsername || null,
+    action: `erlc.punishment.${doc.type || 'record'}`, targetType: 'erlc_record', targetId: doc.punishmentId || null,
+    meta: { robloxUsername: doc.robloxUsername || null, reason: doc.reason || null, type: doc.type || null },
+  }).catch(() => null);
   const channel = await guild.channels.fetch(ERLC_MOD_LOG_CHANNEL_ID).catch(() => null);
   if (!channel) return;
 
