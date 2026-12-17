@@ -22,6 +22,9 @@ const SYSTEMS = {
   applications: { label: 'Applications & Partners', commands: ['partner'], prefixes: ['application_', 'app_'] },
   suggestions: { label: 'Suggestions', commands: ['suggestion'], prefixes: ['suggestion_'] },
   activities: { label: 'Activity Checks', commands: ['activity-check', 'activity-graph', 'activity-report'], prefixes: ['activitycheck_', 'activity_'] },
+  // Staff management (infractions, promotions, LOA, requests) - separate
+  // from moderation so a rank can be given one without the other.
+  staff: { label: 'Staff Management', commands: ['infract', 'infraction', 'infraction-wipe', 'autoinfractions', 'promote', 'promotion', 'loa', 'staff-request', 'hr-approval', 'mod-stats', 'reset-modstats', 'feedback'], prefixes: ['infraction_', 'promotion_', 'hr_approval_', 'loa_', 'staff_request_'] },
   announcements: { label: 'Announcements', commands: ['announcement'], prefixes: ['ann_'] },
 };
 
