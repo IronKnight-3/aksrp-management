@@ -56,20 +56,37 @@ module.exports = {
 
     const ownerName = await plainName(client, OWNER_ID).catch(() => OWNER_ID);
     const devRows = interaction.guildId
-      ? await WebDeveloper.find({ guildId: interaction.guildId }).select('discordId').lean().catch(() => [])
+      ? await WebDeveloper.find({ guildId: interaction.guildId }).select('discordId rankId').lean().catch(() => [])
       : [];
-    const devNames = [];
+    // Show the real rank name (Web Control → developer ranks) instead of a
+    // generic "Web Developers" label. Developers without a rank have full
+    // access, so they are labelled as such.
+    // Rank names live in the shared DeveloperRank collection (owned by the
+    // dashboard API) - the bot has no model file for it, so read it the same
+    // way utils/developerAccess.js does.
+    const mongoose = require('mongoose');
+    const DeveloperRank = mongoose.models.DeveloperRank || mongoose.model('DeveloperRank', new mongoose.Schema({}, { strict: false }));
+    const rankRows = devRows?.length
+      ? await DeveloperRank.find({ guildId: interaction.guildId }).select('name').lean().catch(() => [])
+      : [];
+    const rankName = new Map((rankRows || []).map((r) => [String(r._id), r.name]));
+    const devByRank = new Map();
     for (const row of devRows || []) {
       const id = String(row.discordId || '');
       if (!id || id === OWNER_ID) continue;
-      devNames.push(await plainName(client, id).catch(() => id));
+      const label = row.rankId ? (rankName.get(String(row.rankId)) || 'Deleted rank') : 'Full access';
+      if (!devByRank.has(label)) devByRank.set(label, []);
+      devByRank.get(label).push(await plainName(client, id).catch(() => id));
     }
-    const developersLine = devNames.length ? devNames.join(', ') : 'none granted yet';
+    // Highest ranks first: full access, then named ranks alphabetically.
+    const devRankLines = [...devByRank.entries()]
+      .sort(([a], [b]) => (a === 'Full access' ? -1 : b === 'Full access' ? 1 : a.localeCompare(b)))
+      .map(([label, names]) => `> **${label}:** ${names.join(', ')}`);
 
     const infoLines = [
       `> **Version:** ${botVersion}`,
       `> **Owner:** ${ownerName}`,
-      `> **Web Developers:** ${developersLine}`,
+      ...(devRankLines.length ? devRankLines : ['> **Web Developers:** none granted yet']),
       `> **Uptime:** ${uptimeStr}`,
       `> **Latency:** ${wsPing}ms`,
       `> **Servers:** ${guildCount}`,
