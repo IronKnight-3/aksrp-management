@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
-const { getDeveloperIds } = require('./developerAccess');
+const { getDeveloperIds, developerCan } = require('./developerAccess');
 
 let BotControl;
 try {
@@ -284,16 +284,25 @@ async function getBlockReason(interaction) {
   const control = await getBotControl(interaction.guild.id);
   maybeSyncPanels(interaction.guild, control).catch(() => null);
   if (interaction.user?.id && interaction.guild.ownerId && interaction.user.id === interaction.guild.ownerId) return null;
-  // Web developers bypass the bot-control gate too (the dashboard's Bot
-  // Control page is theirs to manage) - owner-only commands still exclude
-  // them through their own guild.ownerId checks.
-  if (interaction.user?.id && (await getDeveloperIds()).has(String(interaction.user.id))) return null;
-  if (control.maintenance.enabled) return { kind: 'maintenance', control };
+  // Developers only bypass the bot-control gate if their rank allows it:
+  // maintenance mode needs botcontrol access, and each disabled command or
+  // system is checked against the area it belongs to further below.
+  const devUserId = interaction.user?.id;
+  const isDev = devUserId && (await getDeveloperIds()).has(String(devUserId));
+  const devCanBotControl = isDev && (await developerCan(devUserId, 'botcontrol'));
+  if (control.maintenance.enabled) {
+    if (devCanBotControl) return null;
+    return { kind: 'maintenance', control };
+  }
 
   if (typeof interaction.isChatInputCommand === 'function' && interaction.isChatInputCommand()) {
     const name = interaction.commandName;
-    if (control.disabledCommands.includes(name)) return { kind: 'command', control, name };
     const sys = systemForCommand(name);
+    // A developer whose rank covers this area keeps access even when it is
+    // disabled - otherwise the gate applies to them like anyone else.
+    const devAllowed = isDev && (!sys || (await developerCan(devUserId, sys.key)));
+    if (devAllowed) return null;
+    if (control.disabledCommands.includes(name)) return { kind: 'command', control, name };
     if (sys && control.disabledSystems.includes(sys.key)) return { kind: 'system', control, ...sys };
     return null;
   }
@@ -301,6 +310,7 @@ async function getBlockReason(interaction) {
   const customId = interaction.customId || null;
   if (customId) {
     const sys = systemForCustomId(customId);
+    if (isDev && (!sys || (await developerCan(devUserId, sys.key)))) return null;
     if (sys && control.disabledSystems.includes(sys.key)) return { kind: 'system', control, ...sys };
   }
   return null;

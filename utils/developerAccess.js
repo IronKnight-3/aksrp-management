@@ -1,17 +1,19 @@
 // Virtual "developer" identity for the bot.
 //
 // Web developers are staff the Discord server owner granted dashboard access
-// (Web Control → developers). The user asked that they get every bot
-// permission except owner-only things WITHOUT receiving any Discord role, so
-// instead of assigning roles we make the existing permission checks see one.
+// (Web Control → developers). The user asked that they get bot permissions
+// WITHOUT receiving any Discord role, and that a developer rank's ticked
+// permissions decide what they may do:
+//
+//   - no rank  -> every bot permission (owner-equivalent, like full access)
+//   - rank     -> only the bot permissions its keys map to (BOT_PERMISSION_MAP)
 //
 // How: every bot gate ultimately reads the member object's role data
 // (member.roles.cache.has(...), member.roles.highest.position, ...). For a
 // developer we prepend one virtual role to that member's role cache whose
-// position sits just below the Discord owner's highest role. A per-check
-// role id only grants access if the required role's position is <= ours, so
-// developers pass every normal gate while anything explicitly owner-gated
-// (checks on guild.ownerId, or roles above them) still excludes them.
+// position sits just below the Discord owner's highest role, so they pass
+// every normal gate; anything explicitly owner-gated (checks on
+// guild.ownerId) still excludes them.
 //
 // The list is cached for a minute, so granting/removing access applies
 // within that window without a bot restart.
@@ -21,15 +23,61 @@ const GUILD_ID = process.env.DISCORD_GUILD_ID || '1459609014475166024';
 const VIRTUAL_ROLE_ID = 'virtual-aksrp-developer';
 
 const WebDeveloper = mongoose.models.WebDeveloper || mongoose.model('WebDeveloper', new mongoose.Schema({}, { strict: false }));
+const DeveloperRank = mongoose.models.DeveloperRank || mongoose.model('DeveloperRank', new mongoose.Schema({}, { strict: false }));
 
-let cache = { at: 0, ids: new Set() };
-async function getDeveloperIds() {
-  if (Date.now() - cache.at < 60000) return cache.ids;
-  const rows = await WebDeveloper.find({ guildId: GUILD_ID }).select('discordId').lean().catch(() => []);
-  cache = { at: Date.now(), ids: new Set((rows || []).map((r) => String(r.discordId))) };
-  return cache.ids;
+// Bot areas a dashboard permission can unlock. Keys must match the
+// `permissions` array of DeveloperRank documents.
+const BOT_PERMISSION_MAP = {
+  'section:staff': ['commands', 'moderation'],
+  'section:highranks': ['commands', 'moderation', 'applications'],
+  'section:management': ['commands', 'moderation'],
+  'section:discord-staff': ['commands', 'moderation'],
+  'section:administration': ['commands', 'settings'],
+  'section:trainings': ['commands', 'trainings'],
+  'section:giveaways': ['commands', 'giveaways'],
+  'section:appeals': ['commands', 'appeals'],
+  'action:botcontrol': ['botcontrol'],
+  'action:settings': ['settings'],
+  'action:infractions': ['moderation'],
+  'action:promotions': ['moderation'],
+  'action:loa': ['moderation'],
+  'action:applications': ['applications'],
+  'action:marketplace': ['marketplace'],
+  'action:giveaways': ['giveaways'],
+  'action:discord': ['discord'],
+  'action:blacklist': ['moderation'],
+};
+
+let cache = { at: 0, users: new Map() };
+async function loadUsers() {
+  if (Date.now() - cache.at < 60000 && cache.users.size) return cache.users;
+  const [devs, ranks] = await Promise.all([
+    WebDeveloper.find({ guildId: GUILD_ID }).select('discordId rankId').lean().catch(() => []),
+    DeveloperRank.find({ guildId: GUILD_ID }).lean().catch(() => []),
+  ]);
+  const byId = new Map((ranks || []).map((r) => [String(r._id), r]));
+  const users = new Map();
+  for (const d of devs || []) {
+    const rank = d.rankId ? byId.get(String(d.rankId)) : null;
+    // No rank record -> full access. A rank -> exactly its permissions.
+    const perms = rank ? (rank.permissions || []) : ['*'];
+    users.set(String(d.discordId), { rankName: rank?.name || null, permissions: perms });
+  }
+  cache = { at: Date.now(), users };
+  return users;
 }
-function invalidateDeveloperCache() { cache = { at: 0, ids: new Set() }; }
+async function getDeveloperIds() { return new Set((await loadUsers()).keys()); }
+function invalidateDeveloperCache() { cache = { at: 0, users: new Map() }; }
+
+// Does this developer's rank allow a given bot area? Both the explicit
+// bot:<area> keys and the older section/action keys are honoured, so ranks
+// created before the Bot group existed keep working.
+async function developerCan(userId, area) {
+  const u = (await loadUsers()).get(String(userId));
+  if (!u) return false;
+  if (u.permissions.includes('*')) return true;
+  return u.permissions.some((key) => key === `bot:${area}` || (BOT_PERMISSION_MAP[key] || []).includes(area));
+}
 
 function makeVirtualRole(position, guildId) {
   // Shaped like a discord.js Role for the fields permission checks read.
@@ -50,7 +98,7 @@ function patchMember(member) {
     const guild = member.guild;
     const ownerMember = guild?.members?.me;
     const ownerRolePos = ownerMember?.roles?.highest?.position ?? 0;
-    // Highest role the bot can see, minus one - above every staff role.
+    // Above every staff role so normal gates pass.
     const topStaff = [...(guild?.roles?.cache?.values() || [])]
       .filter((r) => !r.managed)
       .reduce((max, r) => Math.max(max, r.position || 0), 0);
@@ -81,8 +129,8 @@ async function applyDeveloperAccess(interaction) {
   try {
     const userId = interaction?.user?.id;
     if (!userId || !interaction.guild) return false;
-    const ids = await getDeveloperIds();
-    if (!ids.has(String(userId))) return false;
+    const users = await loadUsers();
+    if (!users.has(String(userId))) return false;
     if (interaction.member) patchMember(interaction.member);
     const resolved = interaction.options?.resolved;
     if (resolved?.members) for (const m of resolved.members.values()) if (m?.id === userId) patchMember(m);
@@ -92,4 +140,4 @@ async function applyDeveloperAccess(interaction) {
   }
 }
 
-module.exports = { applyDeveloperAccess, getDeveloperIds, invalidateDeveloperCache, VIRTUAL_ROLE_ID };
+module.exports = { applyDeveloperAccess, getDeveloperIds, developerCan, invalidateDeveloperCache, VIRTUAL_ROLE_ID, BOT_PERMISSION_MAP };
