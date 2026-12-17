@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
+const { getDeveloperIds } = require('./developerAccess');
 
 let BotControl;
 try {
@@ -280,10 +281,13 @@ async function maybeSyncPanels(guild, control) {
 async function getBlockReason(interaction) {
   if (!interaction?.guild) return null;
   if (typeof interaction.isAutocomplete === 'function' && interaction.isAutocomplete()) return null;
-
   const control = await getBotControl(interaction.guild.id);
   maybeSyncPanels(interaction.guild, control).catch(() => null);
   if (interaction.user?.id && interaction.guild.ownerId && interaction.user.id === interaction.guild.ownerId) return null;
+  // Web developers bypass the bot-control gate too (the dashboard's Bot
+  // Control page is theirs to manage) - owner-only commands still exclude
+  // them through their own guild.ownerId checks.
+  if (interaction.user?.id && (await getDeveloperIds()).has(String(interaction.user.id))) return null;
   if (control.maintenance.enabled) return { kind: 'maintenance', control };
 
   if (typeof interaction.isChatInputCommand === 'function' && interaction.isChatInputCommand()) {

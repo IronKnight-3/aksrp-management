@@ -1,5 +1,6 @@
 const { runHandlers } = require('./dispatch');
 const botControl = require('../../utils/botControl');
+const { applyDeveloperAccess } = require('../../utils/developerAccess');
 const { ContainerBuilder, MOD_LOG_CHANNEL_ID, MessageFlags, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, client } = require('../shared');
 
 const selectMenuHandlers = [
@@ -88,6 +89,10 @@ async function gateInteraction(interaction) {
 
 // ── Interaction create ──────────────────────────────────────────────────────
 client.on('interactionCreate', async (interaction) => {
+  // Web developers get every bot permission except owner-only ones without
+  // any Discord role: their member object is made to see one virtual role
+  // below the owner's highest. Must run before any gate reads roles.
+  await applyDeveloperAccess(interaction);
   if (!(await gateInteraction(interaction))) return;
   try {
 
