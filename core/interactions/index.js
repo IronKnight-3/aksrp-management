@@ -35,6 +35,7 @@ const buttonHandlers = [
   ...require('./buttons/report'),
   ...require('./buttons/watchdog'),
   ...require('./buttons/hrApproval'), // <-- ADDED
+  ...require('./buttons/embedButtonResponses'),
 ];
 const modalHandlers = [
   ...require('./modals/appeals'),
