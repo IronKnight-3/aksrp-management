@@ -11,7 +11,10 @@ module.exports = [
         const doc = await EmbedMenuResponse.findOne({ guildId: interaction.guildId, customId: interaction.customId }).lean().catch(() => null);
         const comps = doc?.responses?._button;
         console.log('[embedBtn] customId=', interaction.customId, 'doc=', !!doc, 'type=', doc?.type, 'hasComps=', !!comps?.length);
-        if (!comps || !comps.length) { await interaction.deleteReply().catch(() => null); return; }
+        if (!comps || !comps.length) {
+          await interaction.editReply({ content: 'No response is configured for this button.', flags: MessageFlags.Ephemeral }).catch(() => null);
+          return;
+        }
         await interaction.editReply({
           components: comps,
           flags: MessageFlags.IsComponentsV2,
@@ -19,7 +22,7 @@ module.exports = [
         }).catch((e) => console.error('[embedBtn] editReply failed:', e.message));
       } catch (e) {
         console.error('[embedBtn] error:', e.message);
-        await interaction.deleteReply().catch(() => null);
+        await interaction.editReply({ content: 'Something went wrong.', flags: MessageFlags.Ephemeral }).catch(() => null);
       }
     },
   },
