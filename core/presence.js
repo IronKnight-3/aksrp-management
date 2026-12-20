@@ -14,7 +14,14 @@ const PRESENCE_ROTATION_MS = 5 * 60 * 1000; // 5 minutes
 let presenceRotationIndex = 0;
 
 function buildPresenceOptions(guild) {
-  return [
+  const now = new Date();
+  const m = now.getMonth() + 1, d = now.getDate();
+  let seasonal = null;
+  if ((m === 12 && d >= 1) || (m === 1 && d <= 6)) seasonal = "🎄 Merry Christmas!";
+  else if (m === 10) seasonal = "🎃 Happy Halloween!";
+  else if (m === 11 && d >= 15) seasonal = "🍁 Happy Thanksgiving!";
+  else if ((m === 6 && d >= 28) || (m === 7 && d <= 7)) seasonal = "🎆 Happy 4th of July!";
+  const opts = [
     { text: `Monitoring ${guild.name}`, type: ActivityType.Watching },
     { text: `${guild.memberCount.toLocaleString()} Members`, type: ActivityType.Watching },
     { text: `All Systems Operational`, type: ActivityType.Playing },
@@ -22,6 +29,8 @@ function buildPresenceOptions(guild) {
     { text: `Ticket System Active`, type: ActivityType.Watching },
     { text: `Shifts & LOA Tracking`, type: ActivityType.Watching }
   ];
+  if (seasonal) opts.unshift({ text: seasonal, type: ActivityType.Playing });
+  return opts;
 }
 
 async function rotatePresence() {
@@ -46,3 +55,4 @@ async function rotatePresence() {
 }
 
 module.exports = { PRESENCE_ROTATION_MS, rotatePresence };
+
