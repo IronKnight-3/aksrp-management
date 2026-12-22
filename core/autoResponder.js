@@ -1,8 +1,21 @@
 const { ContainerBuilder, TextDisplayBuilder, MessageFlags } = require('discord.js');
 const client = require('./shared').client;
+const tickets = require('../utils/tickets');
 
 const cooldowns = new Map();
 const COOLDOWN_MS = 60 * 1000;
+
+// Channels where the auto-responder should NEVER fire (support/ticket
+// creation, rules, verification, marketplace, etc.) plus any active
+// ticket channel. We also only respond in general chat channels.
+const BLOCKED_CHANNEL_IDS = new Set([
+  '1459609015381131429', // verification
+  '1459609015381131436', // rules
+  '1459609015381131437', // marketplace
+  '1459609015809085492', // tickets panel
+  '1573729808183992410', // applications
+  '1579515400683651154', // report
+]);
 
 const FAQ_DATA = {
   verification: {
@@ -58,9 +71,9 @@ async function classifyWithAI(content) {
         temperature: 0.0,
         max_tokens: 10,
         messages: [
-          { 
-            role: 'system', 
-            content: 'Categorize the user message into exactly one of these: "verification", "rules", "marketplace", "tickets", "applications", "partnerships", "report", "boosts", or "none". Reply ONLY with the category name in lowercase. Do not add punctuation or explanation.' 
+          {
+            role: 'system',
+            content: 'Categorize the user message into exactly one of these: "verification", "rules", "marketplace", "tickets", "applications", "partnerships", "report", "boosts", or "none". Reply ONLY with the category name in lowercase. Do not add punctuation or explanation.'
           },
           { role: 'user', content }
         ]
@@ -77,22 +90,36 @@ async function classifyWithAI(content) {
 module.exports = (client) => {
   client.on('messageCreate', async (message) => {
     if (message.author.bot || !message.guild) return;
-    if (['1459609015381131429', '1459609015381131436', '1459609015381131437', '1459609015809085492'].includes(message.channel.id)) return;
+
+    // Never respond in ticket channels or blocked channels
+    if (tickets.isTicketChannel(message.channel.id)) return;
+    if (BLOCKED_CHANNEL_IDS.has(message.channel.id)) return;
+
+    // Only respond in general text channels (not threads, not ticket channels)
+    if (message.channel.isThread()) return;
 
     const lastUsed = cooldowns.get(message.author.id) || 0;
     if (Date.now() - lastUsed < COOLDOWN_MS) return;
 
+    // Only respond when the message looks like a genuine question/request
+    // (contains a question mark or is a help request). This prevents
+    // spamming auto-responses in normal conversation.
+    const content = message.content.trim();
+    if (content.length < 5) return;
+    const isQuestion = content.includes('?') || /\b(how|what|where|when|why|can i|how do|how to|help|info|information)\b/i.test(content);
+    if (!isQuestion) return;
+
     let matchedKey = null;
 
     for (const [key, data] of Object.entries(FAQ_DATA)) {
-      if (data.regex.test(message.content)) {
+      if (data.regex.test(content)) {
         matchedKey = key;
         break;
       }
     }
 
-    if (!matchedKey && message.content.includes('?')) {
-      matchedKey = await classifyWithAI(message.content);
+    if (!matchedKey) {
+      matchedKey = await classifyWithAI(content);
     }
 
     if (matchedKey) {
@@ -111,6 +138,6 @@ module.exports = (client) => {
       }).catch(() => null);
     }
   });
-  
+
   console.log('[AutoResponder] Hybrid Regex/AI listener started.');
 };
