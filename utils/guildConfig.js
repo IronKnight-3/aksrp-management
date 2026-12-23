@@ -39,7 +39,7 @@ function emptyConfig(guildId) {
     },
     channels: {
       modLog: '1459609025783136395',
-      automodLog: process.env.AUTOMOD_LOG_CHANNEL_ID || null,
+      automodLog: process.env.AUTOMOD_LOG_CHANNEL_ID || '1527816487446908968',
       raidLog: process.env.RAID_LOG_CHANNEL_ID || null,
       verificationLog: null, // commands/verification.js has its own hardcoded constant, unaffected by this
       messageLog: '1533031760315809812',
