@@ -204,6 +204,7 @@ module.exports = {
     .setDescription('Browse available bot commands by category.'),
 
   async execute(interaction) {
+    await interaction.deferReply();
     const accessibleEntries = Object.entries(CATEGORIES).filter(([, category]) => canAccessCategory(interaction.member, category));
     const totalCommands = accessibleEntries.reduce((sum, [, c]) => sum + c.commands.length, 0);
 
@@ -242,7 +243,7 @@ module.exports = {
 
     mainContainer.addActionRowComponents(new ActionRowBuilder().addComponents(selectMenu));
 
-    await interaction.reply({
+    await interaction.editReply({
       components: [mainContainer],
       flags: MessageFlags.IsComponentsV2
     });
